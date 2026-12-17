@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Quest — Bot & Game Kuis Berbasis 2 PDF</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <div class="bg-orb orb-1"></div>
+    <div class="bg-orb orb-2"></div>
+
+    <div class="app-shell">
+        <!-- HEADER NAV -->
+        <header class="topbar">
+            <div class="brand">
+                <div class="brand-icon">⚡</div>
+                <div>
+                    <h1>PDF Quest</h1>
+                    <p class="brand-sub">AI Quiz Arena & Bot Referensi 2 PDF</p>
+                </div>
+            </div>
+
+            <nav class="mode-switch">
+                <button class="mode-btn active" data-tab="quiz" id="tabQuizBtn">🎮 Mode Kuis Game</button>
+                <button class="mode-btn" data-tab="bot" id="tabBotBtn">🤖 Bot Tanya Jawab</button>
+                <button class="mode-btn" data-tab="learn" id="tabLearnBtn">🎓 Mode /learn</button>
+            </nav>
+
+            <div class="topbar-actions">
+                <button id="soundToggleBtn" class="icon-pill" title="Suara Efek Game">🔊 SFX ON</button>
+                <div id="dbStatusBadge" class="status-pill loading">Memeriksa DB...</div>
+            </div>
+        </header>
+
+        <!-- ALERT BANNER (Jika API Key atau PDF belum siap) -->
+        <div id="setupAlert" class="setup-alert hidden"></div>
+
+        <!-- ==================== TAB 1: MODE KUIS GAME ==================== -->
+        <main id="quizTab" class="tab-panel active">
+
+            <!-- VIEW A: LOBBY KUIS -->
+            <section id="lobbyView" class="grid-lobby">
+                <div class="card hero-card">
+                    <div class="card-badge">ARENA PERSIAPAN</div>
+                    <h2>Uji Pemahaman dari 2 File PDF</h2>
+                    <p class="muted">
+                        Soal akan dibuat langsung dari isi PDF di database MySQL, muncul <strong>satu per satu</strong> seperti game, lengkap dengan poin combo, skor akhir, dan kutipan halaman asli.
+                    </p>
+
+                    <form id="quizSetupForm" class="setup-form">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="playerName">Nama Pemain</label>
+                                <input type="text" id="playerName" placeholder="Masukkan namamu..." value="Challenger" maxlength="40" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="pdfScope">Sumber PDF</label>
+                                <select id="pdfScope">
+                                    <option value="all">Semua File PDF (Gabungan)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Jumlah Pertanyaan: <strong id="qCountDisplay" class="accent-text">5 Soal</strong></label>
+                            <div class="quest-selector" id="questSelector">
+                                <button type="button" class="q-chip" data-val="1">1</button>
+                                <button type="button" class="q-chip" data-val="2">2</button>
+                                <button type="button" class="q-chip" data-val="3">3</button>
+                                <button type="button" class="q-chip" data-val="4">4</button>
+                                <button type="button" class="q-chip active" data-val="5">5</button>
+                                <button type="button" class="q-chip" data-val="6">6</button>
+                                <button type="button" class="q-chip" data-val="7">7</button>
+                                <button type="button" class="q-chip" data-val="8">8</button>
+                                <button type="button" class="q-chip" data-val="9">9</button>
+                                <button type="button" class="q-chip" data-val="10">10</button>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="topicFilter">Filter Topik / Bab (Opsional)</label>
+                                <input type="text" id="topicFilter" placeholder="Kosongkan untuk acak seluruh halaman...">
+                            </div>
+                            <div class="form-group">
+                                <label>Tingkat Kesulitan</label>
+                                <div class="diff-toggle">
+                                    <button type="button" class="diff-btn active" data-diff="normal">⭐ Normal (100 XP)</button>
+                                    <button type="button" class="diff-btn" data-diff="hard">🔥 Hard (150 XP)</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" id="startQuizBtn" class="btn-primary btn-glow">
+                            🚀 MULAI PERMAINAN
+                        </button>
+                    </form>
+                </div>
+
+                <!-- SIDEBAR INFO PDF & LEADERBOARD -->
+                <div class="side-stack">
+                    <div class="card">
+                        <h3>📚 Dokumen Terindeks di MySQL</h3>
+                        <div id="docList" class="doc-list">
+                            <p class="muted small">Memuat daftar PDF...</p>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3>🏆 Papan Skor Terakhir</h3>
+                        <div id="leaderboardList" class="leaderboard-list">
+                            <p class="muted small">Belum ada riwayat permainan.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW B: LOADING ARENA -->
+            <section id="loadingView" class="card center-card hidden">
+                <div class="spinner-ring"></div>
+                <h3>Meracik Soal dari Database PDF...</h3>
+                <p class="muted" id="loadingSubtext">Mengambil halaman relevan & menyusun pertanyaan + referensi asli.</p>
+            </section>
+
+            <!-- VIEW C: ARENA BERMAIN (SOAL SATU PER SATU) -->
+            <section id="arenaView" class="arena-wrap hidden">
+                <div class="hud-bar">
+                    <div class="hud-item">
+                        <span class="hud-label">PROGRES</span>
+                        <span class="hud-value" id="hudProgress">1 / 5</span>
+                    </div>
+                    <div class="hud-progress-track">
+                        <div class="hud-progress-fill" id="hudProgressBar" style="width: 20%;"></div>
+                    </div>
+                    <div class="hud-item">
+                        <span class="hud-label">SKOR</span>
+                        <span class="hud-value gold" id="hudScore">0</span>
+                    </div>
+                    <div class="hud-item">
+                        <span class="hud-label">STREAK</span>
+                        <span class="hud-value fire" id="hudStreak">🔥 0</span>
+                    </div>
+                    <div class="hud-item">
+                        <span class="hud-label">WAKTU</span>
+                        <span class="hud-value" id="hudTimer">00:00</span>
+                    </div>
+                </div>
+
+                <div class="card question-card" id="questionCard">
+                    <div class="q-meta">
+                        <span class="q-badge" id="qBadge">SOAL #1</span>
+                        <span class="q-hint">Shortcut keyboard: A / B / C / D</span>
+                    </div>
+
+                    <h2 id="questionText" class="q-text">Memuat soal...</h2>
+
+                    <div class="options-grid" id="optionsGrid">
+                        <!-- Diisi JS -->
+                    </div>
+
+                    <!-- FEEDBACK INSTAN SETELAH MENJAWAB -->
+                    <div id="answerFeedback" class="feedback-box hidden">
+                        <div class="feedback-head">
+                            <span id="feedbackTitle" class="feedback-title"></span>
+                            <span id="feedbackPoints" class="feedback-points"></span>
+                        </div>
+                        <p id="feedbackExplanation" class="feedback-expl"></p>
+                        <div class="source-callout">
+                            <div class="source-tag" id="feedbackSourceMeta">📄 Sumber PDF</div>
+                            <blockquote id="feedbackQuote"></blockquote>
+                        </div>
+                        <div class="feedback-actions">
+                            <button id="nextQuestionBtn" class="btn-primary">Soal Berikutnya →</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW D: LAYAR HASIL AKHIR & REVIEW JAWABAN ASLI -->
+            <section id="resultView" class="hidden">
+                <div class="card result-hero">
+                    <div class="rank-pill" id="resRank">S - Grandmaster</div>
+                    <h2 id="resHeadline">Misi Selesai!</h2>
+
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <span class="stat-label">SKOR AKHIR</span>
+                            <strong class="stat-val gold" id="resScore">0</strong>
+                        </div>
+                        <div class="stat-box">
+                            <span class="stat-label">AKURASI</span>
+                            <strong class="stat-val green" id="resAccuracy">0%</strong>
+                        </div>
+                        <div class="stat-box">
+                            <span class="stat-label">BENAR / SALAH</span>
+                            <strong class="stat-val" id="resCorrectWrong">0 / 0</strong>
+                        </div>
+                        <div class="stat-box">
+                            <span class="stat-label">MAX COMBO</span>
+                            <strong class="stat-val fire" id="resStreak">🔥 0</strong>
+                        </div>
+                    </div>
+
+                    <div class="result-actions">
+                        <button id="playAgainBtn" class="btn-primary btn-glow">🔄 Main Lagi</button>
+                    </div>
+                </div>
+
+                <div class="card review-section">
+                    <h3>📖 Pembahasan & Jawaban Asli Berdasarkan 2 PDF</h3>
+                    <div id="reviewList" class="review-list">
+                        <!-- Diisi JS -->
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- ==================== TAB 2: BOT TANYA JAWAB ==================== -->
+        <main id="botTab" class="tab-panel">
+            <section class="card chat-shell">
+                <div class="chat-header">
+                    <div>
+                        <h2>🤖 Bot Referensi 2 PDF</h2>
+                        <p class="muted small">Ajukan pertanyaan apa pun — bot mencari halaman relevan di MySQL lalu menjawab disertai sitasi halaman asli.</p>
+                    </div>
+                    <select id="botPdfScope" class="compact-select">
+                        <option value="all">Cari di Semua PDF</option>
+                    </select>
+                </div>
+
+                <div id="chatMessages" class="chat-messages">
+                    <div class="msg bot">
+                        <div class="msg-bubble">
+                            Halo! Saya siap membantu menjawab pertanyaan berdasarkan 2 file PDF yang sudah diindeks di MySQL. Silakan ketik pertanyaanmu di bawah.
+                        </div>
+                    </div>
+                </div>
+
+                <form id="chatForm" class="chat-input-bar">
+                    <input type="text" id="chatInput" placeholder="Tanyakan isi dokumen PDF... (misal: Jelaskan konsep utama pada bab 2)" autocomplete="off" required>
+                    <button type="submit" id="chatSendBtn" class="btn-primary">Kirim ➤</button>
+                </form>
+            </section>
+        </main>
+
+        <!-- ==================== TAB 3: MODE /learn ==================== -->
+        <main id="learnTab" class="tab-panel">
+            <!-- Setup Bar -->
+            <section class="card learn-setup-bar">
+                <form id="learnSetupForm" class="learn-setup-form">
+                    <div class="learn-field learn-field-topic">
+                        <label for="learnTopicInput">Topik Belajar</label>
+                        <input type="text" id="learnTopicInput" placeholder="Misal: Database Normalization, BAB 3, atau /learn..." autocomplete="off" required>
+                    </div>
+                    <div class="learn-field">
+                        <label for="learnDocSelect">Sumber PDF</label>
+                        <select id="learnDocSelect">
+                            <option value="">Semua PDF</option>
+                        </select>
+                    </div>
+                    <div class="learn-field learn-field-steps">
+                        <label for="learnStepsSelect">Jumlah Step</label>
+                        <select id="learnStepsSelect">
+                            <option value="3">3 Steps</option>
+                            <option value="5" selected>5 Steps</option>
+                            <option value="7">7 Steps</option>
+                        </select>
+                    </div>
+                    <div class="learn-field learn-field-btn">
+                        <button type="submit" id="learnStartBtn" class="btn-primary">🚀 Mulai Belajar</button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Loading Skeleton -->
+            <section id="learnSkeleton" class="card learn-skeleton hidden">
+                <div class="sk-line sk-hud"></div>
+                <div class="sk-line sk-title"></div>
+                <div class="sk-line sk-pill"></div>
+                <div class="sk-box"></div>
+                <div class="sk-line sk-text"></div>
+                <div class="sk-line sk-text short"></div>
+            </section>
+
+            <!-- Active Lesson Card -->
+            <section id="learnLessonCard" class="card learn-lesson-card hidden">
+                <div class="learn-hud">
+                    <div class="learn-progress-wrap">
+                        <div class="learn-progress-meta">
+                            <span id="learnStepLabel">Step 1 / 5</span>
+                            <span id="learnCacheBadge" class="learn-cache-badge hidden">⚡ Instant Cache</span>
+                        </div>
+                        <div class="learn-progress-bar">
+                            <div id="learnProgressFill" class="learn-progress-fill" style="width: 20%;"></div>
+                        </div>
+                    </div>
+                    <div class="learn-hud-right">
+                        <span id="learnXpBadge" class="learn-xp-badge">⚡ 0 XP</span>
+                        <button type="button" id="learnResetBtn" class="btn-ghost-sm" title="Mulai Sesi Baru">↺ Reset</button>
+                    </div>
+                </div>
+
+                <header class="learn-header">
+                    <h2 id="learnModuleTitle" class="learn-title"></h2>
+                    <span id="learnObjectivePill" class="learn-objective-pill"></span>
+                </header>
+
+                <div class="learn-keypoints-box">
+                    <h3>📌 Poin Kunci</h3>
+                    <ul id="learnKeyPointsList"></ul>
+                </div>
+
+                <div class="learn-explanation" id="learnDeepExplanation"></div>
+
+                <blockquote class="learn-example-callout">
+                    <div class="learn-example-label">📖 Contoh dari PDF</div>
+                    <p id="learnPdfExample"></p>
+                </blockquote>
+
+                <div class="learn-citations" id="learnCitations"></div>
+
+                <!-- Inline Mini-Checkpoint -->
+                <div class="learn-checkpoint-box">
+                    <div class="learn-checkpoint-header">🎯 Mini-Checkpoint</div>
+                    <p id="learnCheckpointQuestion" class="learn-checkpoint-question"></p>
+                    <div id="learnCheckpointOptions" class="learn-checkpoint-options"></div>
+                    <div id="learnCheckpointFeedback" class="learn-checkpoint-feedback hidden"></div>
+
+                    <div id="learnNextArea" class="learn-next-area hidden">
+                        <div id="learnSuggestedSubtopics" class="learn-suggested-subtopics"></div>
+                        <button type="button" id="learnNextBtn" class="btn-primary">Lanjut ke Step Berikutnya →</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Completion Summary View -->
+            <section id="learnCompleteCard" class="card learn-complete-card hidden">
+                <div class="learn-complete-icon">🏆</div>
+                <h2>Sesi Belajar Selesai!</h2>
+                <p id="learnCompleteTopic" class="learn-complete-topic"></p>
+                <div class="learn-complete-stats">
+                    <div class="learn-stat-box">
+                        <span class="learn-stat-val" id="learnFinalXp">0 XP</span>
+                        <span class="learn-stat-lbl">Total XP</span>
+                    </div>
+                    <div class="learn-stat-box">
+                        <span class="learn-stat-val" id="learnFinalAccuracy">0%</span>
+                        <span class="learn-stat-lbl">Akurasi</span>
+                    </div>
+                    <div class="learn-stat-box">
+                        <span class="learn-stat-val" id="learnFinalSteps">0</span>
+                        <span class="learn-stat-lbl">Step Selesai</span>
+                    </div>
+                </div>
+                <div class="learn-covered-list">
+                    <h4>Materi yang Telah Dipelajari:</h4>
+                    <ul id="learnCoveredSubtopics"></ul>
+                </div>
+                <button type="button" id="learnNewTopicBtn" class="btn-primary">🚀 Belajar Topik Baru</button>
+            </section>
+        </main>
+    </div>
+
+    <script src="assets/js/app.js"></script>
+</body>
+</html>

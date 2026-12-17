@@ -1,0 +1,165 @@
+<?php
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/pdf_search.php';
+require_once __DIR__ . '/../includes/ai_helper.php';
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    jsonResponse(['success' => false, 'error' => 'Method not allowed'], 405);
+}
+
+$input       = json_decode(file_get_contents('php://input'), true) ?? [];
+$playerName  = trim($input['player_name'] ?? 'Pemain');
+$numQuest    = (int)($input['num_questions'] ?? 5);
+$pdfScope    = trim($input['pdf_scope'] ?? 'all');
+$topicFilter = trim($input['topic_filter'] ?? '');
+$difficulty  = ($input['difficulty'] ?? 'normal') === 'hard' ? 'hard' : 'normal';
+
+if ($playerName === '') {
+    $playerName = 'Pemain';
+}
+$playerName = mb_substr($playerName, 0, 60);
+$numQuest   = max(1, min(10, $numQuest));
+
+// Ambil materi dari 2 PDF di SQL
+$chunkSampleCount = min(MAX_QUIZ_CONTEXT_CHUNKS, max(4, $numQuest + 2));
+$chunks = sampleChunksForQuiz($pdfScope, $topicFilter, $chunkSampleCount);
+
+if (empty($chunks)) {
+    jsonResponse([
+        'success' => false,
+        'error'   => 'Database PDF masih kosong! Jalankan run_import_pdf.bat (atau php cli/seed_demo.php untuk uji coba) terlebih dahulu.'
+    ], 400);
+}
+
+$contextText = formatChunksForPrompt($chunks, 2000);
+$diffInstruction = $difficulty === 'hard'
+    ? 'Buat pertanyaan tingkat SULIT (analitis, detail spesifik, pengecoh pilihan ganda sangat mirip dan menantang).'
+    : 'Buat pertanyaan tingkat NORMAL (pemahaman konsep utama, jelas, dan informatif).';
+
+$prompt = <<<PROMPT
+Kamu adalah pembuat soal kuis game edukatif profesional berbasis dokumen PDF.
+Buat TEPAT {$numQuest} soal pilihan ganda (A, B, C, D) yang 100% bersumber dari teks PDF di bawah ini.
+
+Aturan wajib:
+1. {$diffInstruction}
+2. Gunakan Bahasa Indonesia yang baik dan enak dibaca.
+3. Setiap soal HARUS menyertakan kutipan kalimat asli singkat dari PDF (source_quote), nama file persis sesuai header SUMBER (source_file), dan nomor halaman persis sesuai header HALAMAN (source_page).
+4. Kunci jawaban (correct_option) hanya boleh huruf kapital: "A", "B", "C", atau "D". Variasikan posisi kunci jawaban agar acak.
+5. Keluarkan HANYA JSON valid dengan struktur persis berikut:
+{
+  "questions": [
+    {
+      "question": "Teks pertanyaan?",
+      "options": {
+        "A": "Pilihan A",
+        "B": "Pilihan B",
+        "C": "Pilihan C",
+        "D": "Pilihan D"
+      },
+      "correct_option": "B",
+      "explanation": "Penjelasan singkat mengapa jawaban ini benar berdasarkan PDF.",
+      "source_quote": "Kutipan kalimat asli dari PDF yang membuktikan jawaban.",
+      "source_file": "NamaFile.pdf",
+      "source_page": 12
+    }
+  ]
+}
+
+=== SUMBER MATERI PDF ===
+{$contextText}
+PROMPT;
+
+$aiRes = callGeminiAPI($prompt, true, 0.5);
+if (!$aiRes['success']) {
+    jsonResponse(['success' => false, 'error' => $aiRes['error']], 500);
+}
+
+$questionsData = $aiRes['data']['questions'] ?? [];
+if (!is_array($questionsData) || empty($questionsData)) {
+    jsonResponse(['success' => false, 'error' => 'AI tidak mengembalikan daftar soal yang valid. Coba ulangi.'], 500);
+}
+
+// Batasi tepat sesuai permintaan
+$questionsData = array_slice($questionsData, 0, $numQuest);
+
+$pdo = getDB();
+$pdo->beginTransaction();
+
+try {
+    $stmtSession = $pdo->prepare("
+        INSERT INTO quiz_sessions (player_name, pdf_scope, topic_filter, difficulty, total_questions)
+        VALUES (?, ?, ?, ?, ?)
+    ");
+    $stmtSession->execute([
+        $playerName,
+        $pdfScope,
+        $topicFilter !== '' ? $topicFilter : null,
+        $difficulty,
+        count($questionsData)
+    ]);
+    $sessionId = (int)$pdo->lastInsertId();
+
+    $stmtQ = $pdo->prepare("
+        INSERT INTO quiz_questions (
+            session_id, question_number, question_text,
+            option_a, option_b, option_c, option_d,
+            correct_option, explanation, source_quote, source_file, source_page
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ");
+
+    $clientQuestions = [];
+    $qNum = 1;
+
+    foreach ($questionsData as $q) {
+        $opts = $q['options'] ?? [];
+        $correct = strtoupper(trim($q['correct_option'] ?? 'A'));
+        if (!in_array($correct, ['A', 'B', 'C', 'D'], true)) {
+            $correct = 'A';
+        }
+
+        $qText = trim($q['question'] ?? 'Pertanyaan tidak tersedia');
+        $optA  = trim($opts['A'] ?? '-');
+        $optB  = trim($opts['B'] ?? '-');
+        $optC  = trim($opts['C'] ?? '-');
+        $optD  = trim($opts['D'] ?? '-');
+        $expl  = trim($q['explanation'] ?? '');
+        $quote = trim($q['source_quote'] ?? '');
+        $sFile = trim($q['source_file'] ?? ($chunks[0]['filename'] ?? 'Dokumen.pdf'));
+        $sPage = max(1, (int)($q['source_page'] ?? ($chunks[0]['page_number'] ?? 1)));
+
+        $stmtQ->execute([
+            $sessionId, $qNum, $qText,
+            $optA, $optB, $optC, $optD,
+            $correct, $expl, $quote, $sFile, $sPage
+        ]);
+        $qId = (int)$pdo->lastInsertId();
+
+        // Kirim ke frontend TANPA kunci jawaban agar tidak bisa dicurangi via Inspect Element
+        $clientQuestions[] = [
+            'id'              => $qId,
+            'question_number' => $qNum,
+            'question_text'   => $qText,
+            'options'         => [
+                'A' => $optA,
+                'B' => $optB,
+                'C' => $optC,
+                'D' => $optD
+            ]
+        ];
+        $qNum++;
+    }
+
+    $pdo->commit();
+
+    jsonResponse([
+        'success'         => true,
+        'session_id'      => $sessionId,
+        'player_name'     => $playerName,
+        'total_questions' => count($clientQuestions),
+        'difficulty'      => $difficulty,
+        'questions'       => $clientQuestions
+    ]);
+} catch (Throwable $e) {
+    $pdo->rollBack();
+    jsonResponse(['success' => false, 'error' => 'Gagal menyimpan sesi kuis: ' . $e->getMessage()], 500);
+}

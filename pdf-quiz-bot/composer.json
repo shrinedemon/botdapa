@@ -1,0 +1,8 @@
+{
+    "name": "local/pdf-quiz-bot",
+    "description": "PHP Native + MySQL PDF Quiz Game & Q&A Bot untuk 2 PDF (600 halaman)",
+    "require": {
+        "php": ">=7.4",
+        "smalot/pdfparser": "^2.10"
+    }
+}

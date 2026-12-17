@@ -1,0 +1,815 @@
+/**
+ * ============================================================
+ * PDF QUEST FRONTEND ENGINE (Vanilla JS + Web Audio Game SFX)
+ * ============================================================
+ */
+
+const state = {
+    soundOn: true,
+    selectedCount: 5,
+    difficulty: 'normal',
+    sessionId: null,
+    questions: [],
+    currentIndex: 0,
+    score: 0,
+    streak: 0,
+    answeredCurrent: false,
+    timerInterval: null,
+    elapsedSeconds: 0
+};
+
+// ---------------- WEB AUDIO GAME SFX (Tanpa file MP3) ----------------
+let audioCtx = null;
+function playTone(freq, duration = 0.12, type = 'sine', gainVal = 0.08, delay = 0) {
+    if (!state.soundOn) return;
+    try {
+        if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new Ctx();
+        }
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+    } catch (_) {}
+}
+
+const sfx = {
+    click: () => playTone(520, 0.06, 'triangle', 0.05),
+    correct: () => {
+        playTone(523.25, 0.11, 'triangle', 0.09, 0);
+        playTone(659.25, 0.14, 'triangle', 0.09, 0.09);
+        playTone(783.99, 0.22, 'triangle', 0.09, 0.18);
+    },
+    wrong: () => {
+        playTone(230, 0.16, 'sawtooth', 0.07, 0);
+        playTone(170, 0.24, 'sawtooth', 0.07, 0.12);
+    },
+    victory: () => {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.09, i * 0.11));
+    }
+};
+
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+// ---------------- INIT & STATUS DB ----------------
+document.addEventListener('DOMContentLoaded', () => {
+    bindEvents();
+    loadStatus();
+});
+
+async function loadStatus() {
+    const badge = document.getElementById('dbStatusBadge');
+    const alertBox = document.getElementById('setupAlert');
+    const docList = document.getElementById('docList');
+    const lbList = document.getElementById('leaderboardList');
+    const pdfScope = document.getElementById('pdfScope');
+    const botPdfScope = document.getElementById('botPdfScope');
+
+    try {
+        const res = await fetch('api/get_status.php');
+        const data = await res.json();
+
+        if (!data.success) throw new Error(data.error || 'Gagal memuat status');
+
+        const warnings = [];
+        if (!data.api_key_ready) {
+            warnings.push('⚠️ <strong>GEMINI_API_KEY</strong> belum diisi di <code>config/config.php</code>.');
+        }
+        if (data.total_docs === 0) {
+            warnings.push('⚠️ Belum ada PDF di MySQL. Taruh 2 file PDF di <code>uploads/pdf/</code> lalu klik <code>run_import_pdf.bat</code> (atau jalankan <code>php cli/seed_demo.php</code> untuk uji coba).');
+        }
+
+        if (warnings.length > 0) {
+            alertBox.innerHTML = warnings.join('<br>');
+            alertBox.classList.remove('hidden');
+            badge.textContent = `DB: ${data.total_docs} PDF`;
+            badge.className = 'status-pill warn';
+        } else {
+            alertBox.classList.add('hidden');
+            badge.textContent = `✓ ${data.total_docs} PDF (${data.total_pages} Hal)`;
+            badge.className = 'status-pill ok';
+        }
+
+        // Render daftar PDF & dropdown
+        pdfScope.innerHTML = '<option value="all">Semua File PDF (Gabungan)</option>';
+        botPdfScope.innerHTML = '<option value="all">Cari di Semua PDF</option>';
+
+        if (data.documents.length === 0) {
+            docList.innerHTML = '<p class="muted small">Belum ada file PDF yang diimpor.</p>';
+        } else {
+            docList.innerHTML = data.documents.map(doc => {
+                const opt = `<option value="${doc.id}">${escapeHtml(doc.filename)} (${doc.total_pages} hal)</option>`;
+                pdfScope.insertAdjacentHTML('beforeend', opt);
+                botPdfScope.insertAdjacentHTML('beforeend', opt);
+                const learnScope = document.getElementById('learnDocSelect');
+                if (learnScope) learnScope.insertAdjacentHTML('beforeend', opt);
+                return `
+                    <div class="doc-item">
+                        <span>📄 ${escapeHtml(doc.filename)}</span>
+                        <span class="doc-pages">${doc.total_pages} Hal</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Render Leaderboard
+        if (data.leaderboard.length === 0) {
+            lbList.innerHTML = '<p class="muted small">Belum ada skor tercatat. Jadilah yang pertama!</p>';
+        } else {
+            lbList.innerHTML = data.leaderboard.map((row, idx) => `
+                <div class="lb-item">
+                    <span><strong>#${idx + 1}</strong> ${escapeHtml(row.player_name)} <span class="muted">(${row.correct_count}/${row.total_questions})</span></span>
+                    <span class="lb-score">${row.score} XP</span>
+                </div>
+            `).join('');
+        }
+    } catch (err) {
+        badge.textContent = 'DB Error';
+        badge.className = 'status-pill warn';
+        alertBox.innerHTML = `❌ Gagal terhubung ke backend/MySQL: <code>${escapeHtml(err.message)}</code>. Pastikan Apache & MySQL di XAMPP/Laragon menyala dan <code>database/schema.sql</code> sudah diimpor.`;
+        alertBox.classList.remove('hidden');
+    }
+}
+
+// ---------------- EVENT BINDINGS ----------------
+function bindEvents() {
+    // Switch Tab (Kuis vs Bot)
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            sfx.click();
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const tab = btn.dataset.tab;
+            document.getElementById('quizTab').classList.toggle('active', tab === 'quiz');
+            document.getElementById('botTab').classList.toggle('active', tab === 'bot');
+        });
+    });
+
+    // Sound Toggle
+    document.getElementById('soundToggleBtn').addEventListener('click', (e) => {
+        state.soundOn = !state.soundOn;
+        e.target.textContent = state.soundOn ? '🔊 SFX ON' : '🔇 SFX OFF';
+        if (state.soundOn) sfx.click();
+    });
+
+    // Pilih jumlah soal 1 - 10
+    document.querySelectorAll('.q-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+            sfx.click();
+            document.querySelectorAll('.q-chip').forEach(c => c.classList.remove('active'));
+            chip.classList.add('active');
+            state.selectedCount = parseInt(chip.dataset.val, 10);
+            document.getElementById('qCountDisplay').textContent = `${state.selectedCount} Soal`;
+        });
+    });
+
+    // Pilih kesulitan
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            sfx.click();
+            document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.difficulty = btn.dataset.diff;
+        });
+    });
+
+    // Mulai Kuis
+    document.getElementById('quizSetupForm').addEventListener('submit', startQuiz);
+
+    // Soal Berikutnya
+    document.getElementById('nextQuestionBtn').addEventListener('click', handleNextQuestion);
+
+    // Main Lagi
+    document.getElementById('playAgainBtn').addEventListener('click', () => {
+        sfx.click();
+        showQuizView('lobbyView');
+        loadStatus();
+    });
+
+    // Keyboard shortcut A/B/C/D & Enter saat bermain
+    document.addEventListener('keydown', (e) => {
+        const arenaVisible = !document.getElementById('arenaView').classList.contains('hidden');
+        if (!arenaVisible) return;
+
+        const key = e.key.toUpperCase();
+        if (!state.answeredCurrent && ['A', 'B', 'C', 'D'].includes(key)) {
+            const btn = document.querySelector(`.opt-btn[data-opt="${key}"]`);
+            if (btn && !btn.disabled) btn.click();
+        } else if (state.answeredCurrent && e.key === 'Enter') {
+            document.getElementById('nextQuestionBtn').click();
+        }
+    });
+
+    // Bot Chat Form
+    document.getElementById('chatForm').addEventListener('submit', sendBotMessage);
+}
+
+function showQuizView(viewId) {
+    ['lobbyView', 'loadingView', 'arenaView', 'resultView'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== viewId);
+    });
+}
+
+// ---------------- GAME LOOP: START QUIZ ----------------
+async function startQuiz(e) {
+    e.preventDefault();
+    sfx.click();
+
+    const payload = {
+        player_name: document.getElementById('playerName').value.trim() || 'Challenger',
+        num_questions: state.selectedCount,
+        pdf_scope: document.getElementById('pdfScope').value,
+        topic_filter: document.getElementById('topicFilter').value.trim(),
+        difficulty: state.difficulty
+    };
+
+    showQuizView('loadingView');
+    document.getElementById('loadingSubtext').textContent =
+        `Menyiapkan ${payload.num_questions} soal dari database PDF & menyusun referensi halaman asli...`;
+
+    try {
+        const res = await fetch('api/generate_quiz.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.success) {
+            throw new Error(data.error || 'Gagal membuat soal.');
+        }
+
+        state.sessionId = data.session_id;
+        state.questions = data.questions;
+        state.currentIndex = 0;
+        state.score = 0;
+        state.streak = 0;
+        state.elapsedSeconds = 0;
+
+        startTimer();
+        showQuizView('arenaView');
+        renderCurrentQuestion();
+    } catch (err) {
+        alert('Gagal memulai kuis:\n' + err.message);
+        showQuizView('lobbyView');
+    }
+}
+
+function startTimer() {
+    stopTimer();
+    const timerEl = document.getElementById('hudTimer');
+    timerEl.textContent = '00:00';
+    state.timerInterval = setInterval(() => {
+        state.elapsedSeconds++;
+        const m = String(Math.floor(state.elapsedSeconds / 60)).padStart(2, '0');
+        const s = String(state.elapsedSeconds % 60).padStart(2, '0');
+        timerEl.textContent = `${m}:${s}`;
+    }, 1000);
+}
+
+function stopTimer() {
+    if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+    }
+}
+
+// ---------------- RENDER SOAL SATU PER SATU ----------------
+function renderCurrentQuestion() {
+    const q = state.questions[state.currentIndex];
+    const total = state.questions.length;
+    state.answeredCurrent = false;
+
+    // Update HUD
+    document.getElementById('hudProgress').textContent = `${state.currentIndex + 1} / ${total}`;
+    document.getElementById('hudProgressBar').style.width = `${((state.currentIndex + 1) / total) * 100}%`;
+    document.getElementById('hudScore').textContent = state.score;
+    document.getElementById('hudStreak').textContent = `🔥 ${state.streak}`;
+
+    // Re-trigger animasi kartu soal
+    const card = document.getElementById('questionCard');
+    card.style.animation = 'none';
+    card.offsetHeight;
+    card.style.animation = null;
+
+    document.getElementById('qBadge').textContent = `SOAL #${q.question_number}`;
+    document.getElementById('questionText').textContent = q.question_text;
+
+    const optionsGrid = document.getElementById('optionsGrid');
+    optionsGrid.innerHTML = ['A', 'B', 'C', 'D'].map(letter => `
+        <button type="button" class="opt-btn" data-opt="${letter}">
+            <span class="opt-key">${letter}</span>
+            <span>${escapeHtml(q.options[letter])}</span>
+        </button>
+    `).join('');
+
+    optionsGrid.querySelectorAll('.opt-btn').forEach(btn => {
+        btn.addEventListener('click', () => submitAnswer(q.id, btn.dataset.opt));
+    });
+
+    const fb = document.getElementById('answerFeedback');
+    fb.classList.add('hidden');
+    fb.classList.remove('is-correct', 'is-wrong');
+}
+
+async function submitAnswer(questionId, selectedOption) {
+    if (state.answeredCurrent) return;
+    state.answeredCurrent = true;
+
+    const buttons = document.querySelectorAll('.opt-btn');
+    buttons.forEach(b => (b.disabled = true));
+
+    try {
+        const res = await fetch('api/check_answer.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                session_id: state.sessionId,
+                question_id: questionId,
+                selected_option: selectedOption,
+                current_streak: state.streak
+            })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+
+        const selectedBtn = document.querySelector(`.opt-btn[data-opt="${selectedOption}"]`);
+        const correctBtn = document.querySelector(`.opt-btn[data-opt="${data.correct_option}"]`);
+
+        if (data.is_correct) {
+            selectedBtn.classList.add('correct');
+            sfx.correct();
+        } else {
+            selectedBtn.classList.add('wrong');
+            if (correctBtn) correctBtn.classList.add('correct');
+            sfx.wrong();
+        }
+
+        state.score += data.points_earned;
+        state.streak = data.new_streak;
+        document.getElementById('hudScore').textContent = state.score;
+        document.getElementById('hudStreak').textContent = `🔥 ${state.streak}`;
+
+        // Tampilkan feedback + jawaban asli & sumber PDF
+        const fb = document.getElementById('answerFeedback');
+        fb.classList.remove('hidden');
+        fb.classList.add(data.is_correct ? 'is-correct' : 'is-wrong');
+
+        document.getElementById('feedbackTitle').textContent = data.is_correct
+            ? '✅ TEPAT SEKALI!'
+            : `❌ Kurang Tepat — Jawaban Asli: ${data.correct_option}`;
+        document.getElementById('feedbackPoints').textContent = data.points_earned > 0
+            ? `+${data.points_earned} XP` + (data.combo_bonus > 0 ? ` (Combo +${data.combo_bonus})` : '')
+            : '+0 XP';
+        document.getElementById('feedbackExplanation').textContent = data.explanation;
+        document.getElementById('feedbackSourceMeta').textContent =
+            `📄 Sumber Asli: ${data.source_file} — Halaman ${data.source_page}`;
+        document.getElementById('feedbackQuote').textContent = `"${data.source_quote}"`;
+
+        const isLast = (state.currentIndex === state.questions.length - 1);
+        document.getElementById('nextQuestionBtn').textContent = isLast
+            ? '🏁 Lihat Skor & Review Akhir'
+            : 'Soal Berikutnya →';
+    } catch (err) {
+        alert('Error validasi jawaban: ' + err.message);
+        state.answeredCurrent = false;
+        buttons.forEach(b => (b.disabled = false));
+    }
+}
+
+async function handleNextQuestion() {
+    sfx.click();
+    if (state.currentIndex < state.questions.length - 1) {
+        state.currentIndex++;
+        renderCurrentQuestion();
+    } else {
+        await finishQuiz();
+    }
+}
+
+async function finishQuiz() {
+    stopTimer();
+    showQuizView('loadingView');
+    document.getElementById('loadingSubtext').textContent = 'Menghitung skor akhir & merangkum jawaban asli dari 2 PDF...';
+
+    try {
+        const res = await fetch('api/finish_quiz.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ session_id: state.sessionId })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+
+        const s = data.summary;
+        document.getElementById('resRank').textContent = s.rank_grade;
+        document.getElementById('resHeadline').textContent = `Kerja Bagus, ${s.player_name}!`;
+        document.getElementById('resScore').textContent = `${s.score} XP`;
+        document.getElementById('resAccuracy').textContent = `${s.accuracy}%`;
+        document.getElementById('resCorrectWrong').textContent = `${s.correct_count} / ${s.wrong_count}`;
+        document.getElementById('resStreak').textContent = `🔥 ${s.max_streak}`;
+
+        const reviewList = document.getElementById('reviewList');
+        reviewList.innerHTML = data.review.map(item => `
+            <div class="review-item ${item.is_correct ? 'ok' : 'bad'}">
+                <div class="review-q">${item.is_correct ? '✅' : '❌'} Soal #${item.question_number}: ${escapeHtml(item.question_text)}</div>
+                <div class="review-ans">
+                    <div>Jawabanmu: <strong>${escapeHtml(item.user_option || '-')}. ${escapeHtml(item.user_text)}</strong></div>
+                    <div>Jawaban Asli: <strong class="green">${escapeHtml(item.correct_option)}. ${escapeHtml(item.correct_text)}</strong></div>
+                </div>
+                <p class="small muted" style="margin-bottom:8px;">${escapeHtml(item.explanation)}</p>
+                <div class="source-callout" style="margin-bottom:0;">
+                    <div class="source-tag">📄 ${escapeHtml(item.source_file)} — Halaman ${item.source_page}</div>
+                    <blockquote>"${escapeHtml(item.source_quote)}"</blockquote>
+                </div>
+            </div>
+        `).join('');
+
+        sfx.victory();
+        showQuizView('resultView');
+    } catch (err) {
+        alert('Gagal menyelesaikan sesi: ' + err.message);
+        showQuizView('lobbyView');
+    }
+}
+
+// ---------------- BOT TANYA JAWAB ----------------
+async function sendBotMessage(e) {
+    e.preventDefault();
+    const input = document.getElementById('chatInput');
+    const sendBtn = document.getElementById('chatSendBtn');
+    const question = input.value.trim();
+    if (!question) return;
+
+    // Intercept /learn slash command
+    if (/^\/learn(\s+|$)/i.test(question)) {
+        const topic = question.replace(/^\/learn\s*/i, '').trim();
+        input.value = '';
+        sfx.click();
+        const learnBtn = document.getElementById('tabLearnBtn');
+        if (learnBtn) learnBtn.click();
+        if (topic) {
+            LearnMode.start(topic);
+        } else {
+            const topicEl = document.getElementById('learnTopicInput');
+            if (topicEl) topicEl.focus();
+        }
+        return;
+    }
+
+    sfx.click();
+    appendChatBubble('user', question);
+    input.value = '';
+    input.disabled = true;
+    sendBtn.disabled = true;
+
+    const thinkingNode = appendChatBubble('bot', '⏳ Mencari referensi di database 2 PDF & merangkum jawaban...');
+
+    try {
+        const res = await fetch('api/chat.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                question,
+                pdf_scope: document.getElementById('botPdfScope').value
+            })
+        });
+        const data = await res.json();
+        thinkingNode.remove();
+
+        if (!data.success) {
+            appendChatBubble('bot', '❌ ' + (data.error || 'Terjadi kesalahan.'));
+        } else {
+            appendChatBubble('bot', data.answer, data.sources || []);
+        }
+    } catch (err) {
+        thinkingNode.remove();
+        appendChatBubble('bot', '❌ Gagal menghubungi server: ' + err.message);
+    } finally {
+        input.disabled = false;
+        sendBtn.disabled = false;
+        input.focus();
+    }
+}
+
+function appendChatBubble(role, text, sources = []) {
+    const container = document.getElementById('chatMessages');
+    const wrap = document.createElement('div');
+    wrap.className = `msg ${role}`;
+
+    let sourcesHtml = '';
+    if (sources.length > 0) {
+        const chips = sources.map(s =>
+            `<span class="src-chip" title="${escapeHtml(s.snippet)}">📄 ${escapeHtml(s.filename)} (Hal. ${s.page})</span>`
+        ).join('');
+        sourcesHtml = `<div class="chat-sources">${chips}</div>`;
+    }
+
+    wrap.innerHTML = `<div class="msg-bubble">${escapeHtml(text)}</div>${sourcesHtml}`;
+    container.appendChild(wrap);
+    container.scrollTop = container.scrollHeight;
+    return wrap;
+}
+
+
+// ============================================================
+// MODE /learn CONTROLLER
+// ============================================================
+const LearnMode = (() => {
+    const STORAGE_KEY = 'pdf_quest_learn_token';
+    let sessionToken = localStorage.getItem(STORAGE_KEY) || null;
+    let currentStep = 1;
+    let totalSteps = 5;
+    let checkpointAnswered = false;
+
+    const el = (id) => document.getElementById(id);
+
+    function showSection(sectionId) {
+        ['learnSkeleton', 'learnLessonCard', 'learnCompleteCard'].forEach(id => {
+            const node = el(id);
+            if (node) node.classList.toggle('hidden', id !== sectionId);
+        });
+    }
+
+    function hideAll() {
+        ['learnSkeleton', 'learnLessonCard', 'learnCompleteCard'].forEach(id => {
+            const node = el(id);
+            if (node) node.classList.add('hidden');
+        });
+    }
+
+    function renderLesson(data) {
+        sessionToken = data.session_token;
+        localStorage.setItem(STORAGE_KEY, sessionToken);
+
+        currentStep = data.current_step;
+        totalSteps = data.total_steps;
+        checkpointAnswered = Boolean(data.checkpoint_answered);
+
+        const lesson = data.lesson;
+        el('learnStepLabel').textContent = `Step ${currentStep} / ${totalSteps}`;
+        const pct = Math.min(100, Math.round((currentStep / totalSteps) * 100));
+        el('learnProgressFill').style.width = `${pct}%`;
+        el('learnXpBadge').textContent = `⚡ ${data.xp_earned ?? 0} XP`;
+        el('learnCacheBadge').classList.toggle('hidden', !data.cached);
+
+        el('learnModuleTitle').textContent = lesson.module_title || 'Micro-Lesson';
+        el('learnObjectivePill').textContent = lesson.learning_objective || '';
+
+        const kpList = el('learnKeyPointsList');
+        kpList.innerHTML = (lesson.key_points || [])
+            .map(pt => `<li>${escapeHtml(pt)}</li>`)
+            .join('');
+
+        el('learnDeepExplanation').textContent = lesson.deep_explanation || '';
+        el('learnPdfExample').textContent = lesson.pdf_example || '-';
+
+        const citWrap = el('learnCitations');
+        citWrap.innerHTML = (lesson.citations || [])
+            .map(c => `<span class="learn-citation-pill">📄 ${escapeHtml(c.file)} • Hal. ${c.page}</span>`)
+            .join('');
+
+        // Checkpoint
+        const cp = lesson.checkpoint || {};
+        el('learnCheckpointQuestion').textContent = cp.question || '';
+        const optWrap = el('learnCheckpointOptions');
+        const fbEl = el('learnCheckpointFeedback');
+        const nextArea = el('learnNextArea');
+
+        fbEl.classList.add('hidden');
+        fbEl.className = 'learn-checkpoint-feedback hidden';
+        nextArea.classList.add('hidden');
+
+        const options = cp.options || {};
+        optWrap.innerHTML = Object.entries(options).map(([key, val]) => `
+            <button type="button" class="learn-opt-btn" data-opt="${escapeHtml(key)}">
+                <span class="learn-opt-key">${escapeHtml(key)}.</span>
+                <span>${escapeHtml(val)}</span>
+            </button>
+        `).join('');
+
+        optWrap.querySelectorAll('.learn-opt-btn').forEach(btn => {
+            btn.addEventListener('click', () => submitCheckpoint(btn.dataset.opt));
+            if (checkpointAnswered) btn.disabled = true;
+        });
+
+        // Suggested subtopics
+        const sugWrap = el('learnSuggestedSubtopics');
+        const subs = lesson.next_suggested_subtopics || [];
+        sugWrap.innerHTML = subs.map(s => `
+            <button type="button" class="learn-subtopic-chip" data-sub="${escapeHtml(s)}">
+                ✨ ${escapeHtml(s)}
+            </button>
+        `).join('');
+        sugWrap.querySelectorAll('.learn-subtopic-chip').forEach(chip => {
+            chip.addEventListener('click', () => nextStep(chip.dataset.sub));
+        });
+
+        el('learnNextBtn').textContent = currentStep >= totalSteps
+            ? '🏁 Selesaikan Sesi Belajar'
+            : 'Lanjut ke Step Berikutnya →';
+
+        if (checkpointAnswered) {
+            nextArea.classList.remove('hidden');
+        }
+
+        showSection('learnLessonCard');
+    }
+
+    function renderComplete(data) {
+        localStorage.removeItem(STORAGE_KEY);
+        sessionToken = null;
+
+        el('learnCompleteTopic').textContent = `Topik: ${data.topic}`;
+        el('learnFinalXp').textContent = `${data.total_xp} XP`;
+        el('learnFinalAccuracy').textContent = `${data.accuracy}%`;
+        el('learnFinalSteps').textContent = `${data.total_steps}`;
+        el('learnCoveredSubtopics').innerHTML = (data.covered_subtopics || [])
+            .map(s => `<li>${escapeHtml(s)}</li>`)
+            .join('');
+
+        sfx.victory();
+        showSection('learnCompleteCard');
+    }
+
+    async function start(topicOverride = null) {
+        const topicInput = el('learnTopicInput');
+        const topic = (topicOverride !== null ? topicOverride : topicInput.value).trim();
+        if (!topic) return;
+        if (topicOverride !== null) topicInput.value = topic;
+
+        const docVal = el('learnDocSelect').value;
+        const stepsVal = parseInt(el('learnStepsSelect').value, 10) || 5;
+
+        sfx.click();
+        showSection('learnSkeleton');
+        el('learnStartBtn').disabled = true;
+
+        try {
+            const res = await fetch('api/learn_start.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    topic,
+                    document_id: docVal ? parseInt(docVal, 10) : null,
+                    total_steps: stepsVal
+                })
+            });
+            const json = await res.json();
+            if (!json.success) {
+                alert(json.error || 'Gagal memulai sesi /learn.');
+                hideAll();
+                return;
+            }
+            renderLesson(json.data);
+        } catch (err) {
+            alert('Terjadi kesalahan jaringan: ' + err.message);
+            hideAll();
+        } finally {
+            el('learnStartBtn').disabled = false;
+        }
+    }
+
+    async function submitCheckpoint(selectedOption) {
+        if (checkpointAnswered || !sessionToken) return;
+        const optBtns = el('learnCheckpointOptions').querySelectorAll('.learn-opt-btn');
+        optBtns.forEach(b => (b.disabled = true));
+
+        try {
+            const res = await fetch('api/learn_checkpoint.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    session_token: sessionToken,
+                    step_number: currentStep,
+                    selected_option: selectedOption
+                })
+            });
+            const json = await res.json();
+            if (!json.success) {
+                alert(json.error || 'Gagal memeriksa checkpoint.');
+                optBtns.forEach(b => (b.disabled = false));
+                return;
+            }
+
+            checkpointAnswered = true;
+            const d = json.data;
+            el('learnXpBadge').textContent = `⚡ ${d.total_xp} XP`;
+
+            optBtns.forEach(btn => {
+                if (btn.dataset.opt === d.correct_option) {
+                    btn.classList.add('correct');
+                } else if (btn.dataset.opt === selectedOption && !d.is_correct) {
+                    btn.classList.add('wrong');
+                }
+            });
+
+            const fbEl = el('learnCheckpointFeedback');
+            fbEl.classList.remove('hidden');
+            fbEl.classList.add(d.is_correct ? 'ok' : 'err');
+            fbEl.innerHTML = d.is_correct
+                ? `<strong>✅ Benar! (+${d.xp_awarded} XP)</strong> ${escapeHtml(d.explanation)}`
+                : `<strong>❌ Kurang tepat (+${d.xp_awarded} XP).</strong> Jawaban benar: <b>${escapeHtml(d.correct_option)}</b>. ${escapeHtml(d.explanation)}`;
+
+            if (d.is_correct) sfx.correct();
+            else sfx.wrong();
+
+            el('learnNextArea').classList.remove('hidden');
+        } catch (err) {
+            alert('Error checkpoint: ' + err.message);
+            optBtns.forEach(b => (b.disabled = false));
+        }
+    }
+
+    async function nextStep(preferredSubtopic = null) {
+        if (!sessionToken) return;
+        sfx.click();
+        showSection('learnSkeleton');
+
+        try {
+            const res = await fetch('api/learn_next.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    session_token: sessionToken,
+                    preferred_subtopic: preferredSubtopic
+                })
+            });
+            const json = await res.json();
+            if (!json.success) {
+                alert(json.error || 'Gagal memuat step berikutnya.');
+                showSection('learnLessonCard');
+                return;
+            }
+            if (json.data.completed) {
+                renderComplete(json.data);
+            } else {
+                renderLesson(json.data);
+            }
+        } catch (err) {
+            alert('Error next step: ' + err.message);
+            showSection('learnLessonCard');
+        }
+    }
+
+    async function restoreIfActive() {
+        if (!sessionToken) return;
+        try {
+            const res = await fetch(`api/learn_status.php?session_token=${encodeURIComponent(sessionToken)}`);
+            const json = await res.json();
+            if (!json.success) {
+                localStorage.removeItem(STORAGE_KEY);
+                sessionToken = null;
+                return;
+            }
+            if (json.data.completed) {
+                renderComplete(json.data);
+            } else {
+                el('learnTopicInput').value = json.data.topic || '';
+                renderLesson(json.data);
+            }
+        } catch (_) {
+            // Silent fail on restore
+        }
+    }
+
+    function resetSession() {
+        sfx.click();
+        localStorage.removeItem(STORAGE_KEY);
+        sessionToken = null;
+        hideAll();
+        el('learnTopicInput').focus();
+    }
+
+    function init() {
+        const form = el('learnSetupForm');
+        if (!form) return;
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            start();
+        });
+        el('learnNextBtn').addEventListener('click', () => nextStep(null));
+        el('learnResetBtn').addEventListener('click', resetSession);
+        el('learnNewTopicBtn').addEventListener('click', resetSession);
+        restoreIfActive();
+    }
+
+    return { init, start };
+})();
+
+document.addEventListener('DOMContentLoaded', () => {
+    LearnMode.init();
+});
