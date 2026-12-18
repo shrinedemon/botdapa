@@ -206,7 +206,7 @@ function bindEvents() {
         if (!arenaVisible) return;
 
         const key = e.key.toUpperCase();
-        if (!state.answeredCurrent && ['A', 'B', 'C', 'D'].includes(key)) {
+        if (!state.answeredCurrent && ['A', 'B', 'C', 'D', 'E'].includes(key)) {
             const btn = document.querySelector(`.opt-btn[data-opt="${key}"]`);
             if (btn && !btn.disabled) btn.click();
         } else if (state.answeredCurrent && e.key === 'Enter') {
@@ -309,7 +309,7 @@ function renderCurrentQuestion() {
     document.getElementById('questionText').textContent = q.question_text;
 
     const optionsGrid = document.getElementById('optionsGrid');
-    optionsGrid.innerHTML = ['A', 'B', 'C', 'D'].map(letter => `
+    optionsGrid.innerHTML = ['A', 'B', 'C', 'D', 'E'].filter(letter => q.options && q.options[letter] !== undefined).map(letter => `
         <button type="button" class="opt-btn" data-opt="${letter}">
             <span class="opt-key">${letter}</span>
             <span>${escapeHtml(q.options[letter])}</span>

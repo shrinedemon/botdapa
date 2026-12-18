@@ -38,7 +38,7 @@ $diffInstruction = $difficulty === 'hard'
 
 $prompt = <<<PROMPT
 Kamu adalah pembuat soal kuis game edukatif profesional berbasis dokumen PDF.
-Buat TEPAT {$numQuest} soal pilihan ganda (A, B, C, D) yang 100% bersumber dari teks PDF di bawah ini.
+Buat TEPAT {$numQuest} soal pilihan ganda (A, B, C, D, E) yang 100% bersumber dari teks PDF di bawah ini.
 
 Aturan wajib:
 1. {$diffInstruction}
@@ -49,7 +49,7 @@ Aturan wajib:
    - Semua premis, aturan posisi, angka, syarat logika, atau data kasus yang dibutuhkan untuk menjawab WAJIB ditulis lengkap di dalam teks "question" agar pembaca bisa menjawab tanpa melihat halaman PDF.
    - Jika suatu bagian PDF hanya berisi gambar/diagram yang teks syaratnya tidak terbaca lengkap di teks, JANGAN jadikan soal; pilih materi atau soal lain dari teks PDF yang informasinya lengkap.
 4. Setiap soal HARUS menyertakan kutipan kalimat asli singkat dari PDF (source_quote), nama file persis sesuai header SUMBER (source_file), dan nomor halaman persis sesuai header HALAMAN (source_page).
-5. Kunci jawaban (correct_option) hanya boleh huruf kapital: "A", "B", "C", atau "D". Variasikan posisi kunci jawaban agar acak.
+5. Kunci jawaban (correct_option) hanya boleh huruf kapital: "A", "B", "C", "D", atau "E". Variasikan posisi kunci jawaban agar acak.
 6. Keluarkan HANYA JSON valid dengan struktur persis berikut:
 {
   "questions": [
@@ -59,7 +59,8 @@ Aturan wajib:
         "A": "Pilihan A",
         "B": "Pilihan B",
         "C": "Pilihan C",
-        "D": "Pilihan D"
+        "D": "Pilihan D",
+        "E": "Pilihan E"
       },
       "correct_option": "B",
       "explanation": "Penjelasan singkat mengapa jawaban ini benar berdasarkan PDF.",
@@ -107,9 +108,9 @@ try {
     $stmtQ = $pdo->prepare("
         INSERT INTO quiz_questions (
             session_id, question_number, question_text,
-            option_a, option_b, option_c, option_d,
+            option_a, option_b, option_c, option_d, option_e,
             correct_option, explanation, source_quote, source_file, source_page
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ");
 
     $clientQuestions = [];
@@ -118,7 +119,7 @@ try {
     foreach ($questionsData as $q) {
         $opts = $q['options'] ?? [];
         $correct = strtoupper(trim($q['correct_option'] ?? 'A'));
-        if (!in_array($correct, ['A', 'B', 'C', 'D'], true)) {
+        if (!in_array($correct, ['A', 'B', 'C', 'D', 'E'], true)) {
             $correct = 'A';
         }
 
@@ -127,6 +128,7 @@ try {
         $optB  = trim($opts['B'] ?? '-');
         $optC  = trim($opts['C'] ?? '-');
         $optD  = trim($opts['D'] ?? '-');
+        $optE  = trim($opts['E'] ?? '-');
         $expl  = trim($q['explanation'] ?? '');
         $quote = trim($q['source_quote'] ?? '');
         $sFile = trim($q['source_file'] ?? ($chunks[0]['filename'] ?? 'Dokumen.pdf'));
@@ -134,7 +136,7 @@ try {
 
         $stmtQ->execute([
             $sessionId, $qNum, $qText,
-            $optA, $optB, $optC, $optD,
+            $optA, $optB, $optC, $optD, $optE,
             $correct, $expl, $quote, $sFile, $sPage
         ]);
         $qId = (int)$pdo->lastInsertId();
@@ -148,7 +150,8 @@ try {
                 'A' => $optA,
                 'B' => $optB,
                 'C' => $optC,
-                'D' => $optD
+                'D' => $optD,
+                'E' => $optE
             ]
         ];
         $qNum++;

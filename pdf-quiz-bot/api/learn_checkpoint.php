@@ -14,7 +14,7 @@ $token = trim((string)($input['session_token'] ?? ''));
 $stepNumber = (int)($input['step_number'] ?? 0);
 $selected = strtoupper(trim((string)($input['selected_option'] ?? '')));
 
-if ($token === '' || $stepNumber < 1 || !in_array($selected, ['A', 'B', 'C', 'D'], true)) {
+if ($token === '' || $stepNumber < 1 || !in_array($selected, ['A', 'B', 'C', 'D', 'E'], true)) {
     jsonResponse(['success' => false, 'error' => 'Parameter checkpoint tidak valid.'], 400);
 }
 

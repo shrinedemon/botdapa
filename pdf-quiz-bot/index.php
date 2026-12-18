@@ -150,7 +150,7 @@
                 <div class="card question-card" id="questionCard">
                     <div class="q-meta">
                         <span class="q-badge" id="qBadge">SOAL #1</span>
-                        <span class="q-hint">Shortcut keyboard: A / B / C / D</span>
+                        <span class="q-hint">Shortcut keyboard: A / B / C / D / E</span>
                     </div>
 
                     <h2 id="questionText" class="q-text">Memuat soal...</h2>
