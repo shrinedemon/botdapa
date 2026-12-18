@@ -12,8 +12,13 @@ define('DB_USER', 'root');
 define('DB_PASS', ''); // Default XAMPP/Laragon biasanya kosong
 
 // 2. Konfigurasi API AI (Google Gemini API)
-// Dapatkan API Key gratis di: https://aistudio.google.com/apikey
-define('GEMINI_API_KEY', 'MASUKKAN_GEMINI_API_KEY_ANDA_DISINI');
+// Simpan API Key asli di file config/config.local.php (otomatis di-ignore oleh Git)
+if (file_exists(__DIR__ . '/config.local.php')) {
+    require_once __DIR__ . '/config.local.php';
+}
+if (!defined('GEMINI_API_KEY')) {
+    define('GEMINI_API_KEY', getenv('GEMINI_API_KEY') ?: 'MASUKKAN_GEMINI_API_KEY_ANDA_DISINI');
+}
 define('GEMINI_MODEL', 'gemini-3.5-flash-lite');
 
 // 3. Pengaturan cURL SSL untuk Lokal Windows (XAMPP)

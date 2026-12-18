@@ -1,0 +1,4 @@
+# Local secrets (never push API keys to GitHub)
+**/config.local.php
+config.local.php
+.env
