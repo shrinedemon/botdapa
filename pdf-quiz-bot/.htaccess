@@ -3,7 +3,7 @@ Options -Indexes
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^(config|database|cli|includes|uploads)/ - [F,L]
+    RewriteRule ^(config|database|cli|includes|uploads|vendor)/ - [F,L]
 </IfModule>
 
 # MIME type resmi untuk PWA Web App Manifest
