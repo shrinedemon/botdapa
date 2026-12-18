@@ -49,7 +49,7 @@ $upd->execute([$rank, $sessionId]);
 $qStmt = $pdo->prepare("
     SELECT
         question_number, question_text,
-        option_a, option_b, option_c, option_d,
+        option_a, option_b, option_c, option_d, option_e,
         correct_option, user_option, is_correct,
         explanation, source_quote, source_file, source_page
     FROM quiz_questions
@@ -65,12 +65,14 @@ $review = array_map(function ($row) {
         'B' => $row['option_b'],
         'C' => $row['option_c'],
         'D' => $row['option_d'],
+        'E' => $row['option_e'] ?? '',
     ];
+    $userText = ($row['user_option'] === '-') ? '(Lihat Jawaban)' : ($opts[$row['user_option']] ?? '-');
     return [
         'question_number' => (int)$row['question_number'],
         'question_text'   => $row['question_text'],
         'user_option'     => $row['user_option'],
-        'user_text'       => $opts[$row['user_option']] ?? '-',
+        'user_text'       => $userText,
         'correct_option'  => $row['correct_option'],
         'correct_text'    => $opts[$row['correct_option']] ?? '-',
         'is_correct'      => (bool)$row['is_correct'],

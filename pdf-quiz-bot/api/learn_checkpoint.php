@@ -12,9 +12,10 @@ if (!is_array($input)) {
 
 $token = trim((string)($input['session_token'] ?? ''));
 $stepNumber = (int)($input['step_number'] ?? 0);
-$selected = strtoupper(trim((string)($input['selected_option'] ?? '')));
+$rawSelected = $input['selected_option'] ?? '';
+$selected = is_string($rawSelected) ? strtoupper(trim($rawSelected)) : '';
 
-if ($token === '' || $stepNumber < 1 || !in_array($selected, ['A', 'B', 'C', 'D', 'E'], true)) {
+if ($token === '' || $stepNumber < 1 || !in_array($selected, ['A', 'B', 'C', 'D', 'E', 'PEEK'], true)) {
     jsonResponse(['success' => false, 'error' => 'Parameter checkpoint tidak valid.'], 400);
 }
 
@@ -47,7 +48,7 @@ try {
     $totalXp   = (int)$row['xp_earned'];
 
     if ((int)$row['checkpoint_answered'] === 0) {
-        $xpAwarded = $isCorrect ? 25 : 10;
+        $xpAwarded = ($selected === 'PEEK') ? 0 : ($isCorrect ? 25 : 10);
         $totalXp  += $xpAwarded;
 
         $pdo->beginTransaction();

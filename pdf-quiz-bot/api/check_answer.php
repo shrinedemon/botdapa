@@ -8,7 +8,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $input         = json_decode(file_get_contents('php://input'), true) ?? [];
 $sessionId     = (int)($input['session_id'] ?? 0);
 $questionId    = (int)($input['question_id'] ?? 0);
-$selected      = strtoupper(trim($input['selected_option'] ?? ''));
+$rawSelected   = $input['selected_option'] ?? '';
+$selected      = is_string($rawSelected) ? strtoupper(trim($rawSelected)) : '';
 $currentStreak = max(0, (int)($input['current_streak'] ?? 0));
 
 if ($sessionId <= 0 || $questionId <= 0 || !in_array($selected, ['A', 'B', 'C', 'D', 'E', 'PEEK'], true)) {
@@ -36,6 +37,7 @@ if ($q['user_option'] !== null) {
         'B' => $q['option_b'],
         'C' => $q['option_c'],
         'D' => $q['option_d'],
+        'E' => $q['option_e'] ?? '',
     ];
     jsonResponse([
         'success'         => true,
@@ -90,6 +92,7 @@ $optMap = [
     'B' => $q['option_b'],
     'C' => $q['option_c'],
     'D' => $q['option_d'],
+    'E' => $q['option_e'] ?? '',
 ];
 
 jsonResponse([

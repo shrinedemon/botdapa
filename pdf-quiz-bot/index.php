@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PDF Quest — Bot & Game Kuis Berbasis 2 PDF</title>
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/style.css?v=<?= @filemtime(__DIR__ . '/assets/css/style.css') ?: time() ?>">
 </head>
 <body>
     <div class="bg-orb orb-1"></div>
@@ -165,11 +165,10 @@
                     <h2 id="questionText" class="q-text">Memuat soal...</h2>
 
                     <div class="options-grid" id="optionsGrid">
+                        <!-- Diisi JS -->
                     </div>
                     <div style="margin-top:0.65rem; text-align:right;">
                         <button type="button" id="peekAnswerBtn" class="btn-ghost-sm">👁️ Lihat Jawaban</button>
-                    </div>
-                        <!-- Diisi JS -->
                     </div>
 
                     <!-- FEEDBACK INSTAN SETELAH MENJAWAB -->
@@ -345,6 +344,9 @@
                     <div class="learn-checkpoint-header">🎯 Mini-Checkpoint</div>
                     <p id="learnCheckpointQuestion" class="learn-checkpoint-question"></p>
                     <div id="learnCheckpointOptions" class="learn-checkpoint-options"></div>
+                    <div id="learnPeekWrap" style="margin-top:0.65rem; text-align:right;">
+                        <button type="button" id="learnPeekBtn" class="btn-ghost-sm">👁️ Lihat Jawaban</button>
+                    </div>
                     <div id="learnCheckpointFeedback" class="learn-checkpoint-feedback hidden"></div>
 
                     <div id="learnNextArea" class="learn-next-area hidden">
@@ -382,6 +384,6 @@
         </main>
     </div>
 
-    <script src="assets/js/app.js"></script>
+    <script src="assets/js/app.js?v=<?= @filemtime(__DIR__ . '/assets/js/app.js') ?: time() ?>"></script>
 </body>
 </html>

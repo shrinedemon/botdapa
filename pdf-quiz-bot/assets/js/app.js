@@ -55,15 +55,35 @@ const sfx = {
     victory: () => {
         [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.09, i * 0.11));
     },
+    _djAudio: null,
     _djTimer: null,
     _djStep: 0,
     startDjLoop: () => {
+        if (!state.soundOn) return;
+        // Jika MP3 sedang berjalan, biarkan lanjut tanpa restart
+        if (sfx._djAudio && !sfx._djAudio.paused) return;
+        if (sfx._djTimer) return;
+
+        if (!sfx._djAudio) {
+            sfx._djAudio = new Audio('assets/audio/dj_streak.mp3');
+            sfx._djAudio.loop = true;
+            sfx._djAudio.volume = 1.0;
+        }
+        sfx._djAudio.volume = 1.0;
+        const playPromise = sfx._djAudio.play();
+        if (playPromise !== undefined) {
+            playPromise.catch(() => {
+                // Fallback ke Web Audio synth beat jika browser/file gagal memutar MP3
+                sfx._startSynthFallback();
+            });
+        }
+    },
+    _startSynthFallback: () => {
         if (!state.soundOn || sfx._djTimer) return;
         const ctx = getAudioCtx();
         if (!ctx) return;
         if (ctx.state === 'suspended') ctx.resume();
 
-        // 128 BPM DJ/Arcade loop (16th-note step = ~117ms, 256 steps = ~30 detik loop)
         const bassNotes = [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83];
         const leadNotes = [440, 523.25, 659.25, 587.33, 440, 659.25, 783.99, 659.25];
         sfx._djStep = 0;
@@ -74,20 +94,12 @@ const sfx = {
                 return;
             }
             const step = sfx._djStep % 256;
-            // Kick on every beat (every 4 steps)
-            if (step % 4 === 0) {
-                playTone(95, 0.13, 'sine', 0.28, 0);
-            }
-            // Hi-hat on off-beats
-            if (step % 4 === 2) {
-                playTone(1400, 0.035, 'square', 0.07, 0);
-            }
-            // Bassline every 2 steps
+            if (step % 4 === 0) playTone(95, 0.13, 'sine', 0.28, 0);
+            if (step % 4 === 2) playTone(1400, 0.035, 'square', 0.07, 0);
             if (step % 2 === 0) {
                 const b = bassNotes[(step / 2) % bassNotes.length];
                 playTone(b, 0.15, 'sawtooth', 0.13, 0);
             }
-            // Synth arpeggio
             if (step % 4 === 0 || step % 4 === 3) {
                 const l = leadNotes[Math.floor(step / 2) % leadNotes.length];
                 playTone(l, 0.1, 'triangle', 0.11, 0);
@@ -96,6 +108,10 @@ const sfx = {
         }, 117);
     },
     stopDjLoop: () => {
+        if (sfx._djAudio) {
+            sfx._djAudio.pause();
+            sfx._djAudio.currentTime = 0;
+        }
         if (sfx._djTimer) {
             clearInterval(sfx._djTimer);
             sfx._djTimer = null;
@@ -202,6 +218,9 @@ function bindEvents() {
             const tab = btn.dataset.tab;
             document.getElementById('quizTab').classList.toggle('active', tab === 'quiz');
             document.getElementById('botTab').classList.toggle('active', tab === 'bot');
+            const learnTab = document.getElementById('learnTab');
+            if (learnTab) learnTab.classList.toggle('active', tab === 'learn');
+            if (tab !== 'quiz') sfx.stopDjLoop();
         });
     });
 
@@ -240,8 +259,20 @@ function bindEvents() {
     // Soal Berikutnya
     document.getElementById('nextQuestionBtn').addEventListener('click', handleNextQuestion);
 
+    // Lihat Jawaban (Mode Kuis)
+    const peekBtn = document.getElementById('peekAnswerBtn');
+    if (peekBtn) {
+        peekBtn.addEventListener('click', () => {
+            const q = state.questions[state.currentIndex];
+            if (!state.answeredCurrent && q) {
+                submitAnswer(q.id, 'PEEK');
+            }
+        });
+    }
+
     // Main Lagi
     document.getElementById('playAgainBtn').addEventListener('click', () => {
+        sfx.stopDjLoop();
         sfx.click();
         showQuizView('lobbyView');
         loadStatus();
@@ -274,6 +305,7 @@ function showQuizView(viewId) {
 // ---------------- GAME LOOP: START QUIZ ----------------
 async function startQuiz(e) {
     e.preventDefault();
+    sfx.stopDjLoop();
     sfx.click();
 
     const payload = {
@@ -378,6 +410,12 @@ function renderCurrentQuestion() {
         btn.addEventListener('click', () => submitAnswer(q.id, btn.dataset.opt));
     });
 
+    const peekBtn = document.getElementById('peekAnswerBtn');
+    if (peekBtn) {
+        peekBtn.disabled = false;
+        peekBtn.style.opacity = '1';
+    }
+
     const fb = document.getElementById('answerFeedback');
     fb.classList.add('hidden');
     fb.classList.remove('is-correct', 'is-wrong');
@@ -389,6 +427,11 @@ async function submitAnswer(questionId, selectedOption) {
 
     const buttons = document.querySelectorAll('.opt-btn');
     buttons.forEach(b => (b.disabled = true));
+    const peekBtn = document.getElementById('peekAnswerBtn');
+    if (peekBtn) {
+        peekBtn.disabled = true;
+        peekBtn.style.opacity = '0.45';
+    }
 
     try {
         const res = await fetch('api/check_answer.php', {
@@ -401,27 +444,38 @@ async function submitAnswer(questionId, selectedOption) {
                 current_streak: state.streak
             })
         });
-        const data = await res.json();
-        if (!data.success) throw new Error(data.error);
-
-        const selectedBtn = document.querySelector(`.opt-btn[data-opt="${selectedOption}"]`);
-        const correctBtn = document.querySelector(`.opt-btn[data-opt="${data.correct_option}"]`);
-
-        if (data.is_correct) {
-            selectedBtn.classList.add('correct');
-            sfx.correct();
-            if (state.streak >= 1) sfx.startDjLoop();
-        } else {
-            selectedBtn.classList.add('wrong');
-            if (correctBtn) correctBtn.classList.add('correct');
-            sfx.wrong();
-            sfx.stopDjLoop();
+        const rawText = await res.text();
+        let data;
+        try {
+            data = JSON.parse(rawText);
+        } catch (_) {
+            throw new Error('Respons server bukan JSON valid: ' + rawText.slice(0, 150));
         }
+        if (!data.success) throw new Error(data.error || 'Gagal memvalidasi jawaban.');
+
+        const isPeek = (selectedOption === 'PEEK');
+        const selectedBtn = isPeek ? null : document.querySelector(`.opt-btn[data-opt="${selectedOption}"]`);
+        const correctBtn = document.querySelector(`.opt-btn[data-opt="${data.correct_option}"]`);
 
         state.score += data.points_earned;
         state.streak = data.new_streak;
         document.getElementById('hudScore').textContent = state.score;
         document.getElementById('hudStreak').textContent = `🔥 ${state.streak}`;
+
+        if (data.is_correct) {
+            if (selectedBtn) selectedBtn.classList.add('correct');
+            sfx.correct();
+            if (state.streak >= 1) sfx.startDjLoop();
+        } else if (isPeek) {
+            if (correctBtn) correctBtn.classList.add('correct');
+            sfx.click();
+            sfx.stopDjLoop();
+        } else {
+            if (selectedBtn) selectedBtn.classList.add('wrong');
+            if (correctBtn) correctBtn.classList.add('correct');
+            sfx.wrong();
+            sfx.stopDjLoop();
+        }
 
         // Tampilkan feedback + jawaban asli & sumber PDF
         const fb = document.getElementById('answerFeedback');
@@ -430,7 +484,9 @@ async function submitAnswer(questionId, selectedOption) {
 
         document.getElementById('feedbackTitle').textContent = data.is_correct
             ? '✅ TEPAT SEKALI!'
-            : `❌ Kurang Tepat — Jawaban Asli: ${data.correct_option}`;
+            : (isPeek
+                ? `👁️ Kunci Jawaban: ${data.correct_option}`
+                : `❌ Kurang Tepat — Jawaban Asli: ${data.correct_option}`);
         document.getElementById('feedbackPoints').textContent = data.points_earned > 0
             ? `+${data.points_earned} XP` + (data.combo_bonus > 0 ? ` (Combo +${data.combo_bonus})` : '')
             : '+0 XP';
@@ -447,6 +503,10 @@ async function submitAnswer(questionId, selectedOption) {
         alert('Error validasi jawaban: ' + err.message);
         state.answeredCurrent = false;
         buttons.forEach(b => (b.disabled = false));
+        if (peekBtn) {
+            peekBtn.disabled = false;
+            peekBtn.style.opacity = '1';
+        }
     }
 }
 
@@ -667,6 +727,12 @@ const LearnMode = (() => {
             if (checkpointAnswered) btn.disabled = true;
         });
 
+        const learnPeekBtn = el('learnPeekBtn');
+        if (learnPeekBtn) {
+            learnPeekBtn.disabled = checkpointAnswered;
+            learnPeekBtn.style.opacity = checkpointAnswered ? '0.45' : '1';
+        }
+
         // Suggested subtopics
         const sugWrap = el('learnSuggestedSubtopics');
         const subs = lesson.next_suggested_subtopics || [];
@@ -749,6 +815,11 @@ const LearnMode = (() => {
         if (checkpointAnswered || !sessionToken) return;
         const optBtns = el('learnCheckpointOptions').querySelectorAll('.learn-opt-btn');
         optBtns.forEach(b => (b.disabled = true));
+        const learnPeekBtn = el('learnPeekBtn');
+        if (learnPeekBtn) {
+            learnPeekBtn.disabled = true;
+            learnPeekBtn.style.opacity = '0.45';
+        }
 
         try {
             const res = await fetch('api/learn_checkpoint.php', {
@@ -764,17 +835,22 @@ const LearnMode = (() => {
             if (!json.success) {
                 alert(json.error || 'Gagal memeriksa checkpoint.');
                 optBtns.forEach(b => (b.disabled = false));
+                if (learnPeekBtn) {
+                    learnPeekBtn.disabled = false;
+                    learnPeekBtn.style.opacity = '1';
+                }
                 return;
             }
 
             checkpointAnswered = true;
             const d = json.data;
+            const isPeek = (selectedOption === 'PEEK');
             el('learnXpBadge').textContent = `⚡ ${d.total_xp} XP`;
 
             optBtns.forEach(btn => {
                 if (btn.dataset.opt === d.correct_option) {
                     btn.classList.add('correct');
-                } else if (btn.dataset.opt === selectedOption && !d.is_correct) {
+                } else if (!isPeek && btn.dataset.opt === selectedOption && !d.is_correct) {
                     btn.classList.add('wrong');
                 }
             });
@@ -784,15 +860,22 @@ const LearnMode = (() => {
             fbEl.classList.add(d.is_correct ? 'ok' : 'err');
             fbEl.innerHTML = d.is_correct
                 ? `<strong>✅ Benar! (+${d.xp_awarded} XP)</strong> ${escapeHtml(d.explanation)}`
-                : `<strong>❌ Kurang tepat (+${d.xp_awarded} XP).</strong> Jawaban benar: <b>${escapeHtml(d.correct_option)}</b>. ${escapeHtml(d.explanation)}`;
+                : (isPeek
+                    ? `<strong>👁️ Kunci Jawaban: ${escapeHtml(d.correct_option)}</strong>. ${escapeHtml(d.explanation)}`
+                    : `<strong>❌ Kurang tepat (+${d.xp_awarded} XP).</strong> Jawaban benar: <b>${escapeHtml(d.correct_option)}</b>. ${escapeHtml(d.explanation)}`);
 
             if (d.is_correct) sfx.correct();
+            else if (isPeek) sfx.click();
             else sfx.wrong();
 
             el('learnNextArea').classList.remove('hidden');
         } catch (err) {
             alert('Error checkpoint: ' + err.message);
             optBtns.forEach(b => (b.disabled = false));
+            if (learnPeekBtn) {
+                learnPeekBtn.disabled = false;
+                learnPeekBtn.style.opacity = '1';
+            }
         }
     }
 
@@ -890,20 +973,16 @@ const LearnMode = (() => {
         el('learnNextBtn').addEventListener('click', () => nextStep(null));
         el('learnResetBtn').addEventListener('click', resetSession);
         el('learnNewTopicBtn').addEventListener('click', resetSession);
+        const learnPeekBtn = el('learnPeekBtn');
+        if (learnPeekBtn) {
+            learnPeekBtn.addEventListener('click', () => submitCheckpoint('PEEK'));
+        }
         loadTopics();
         loadQuizTopics();
         restoreIfActive();
     }
 
     async function loadQuizTopics() {
-        const peekBtn = document.getElementById('peekAnswerBtn');
-        if (peekBtn) {
-            peekBtn.addEventListener('click', () => {
-                if (!state.answeredCurrent && state.questions[state.currentIndex]) {
-                    submitAnswer('PEEK', peekBtn);
-                }
-            });
-        }
         const pdfSel = document.getElementById('pdfScope');
         const topicSel = document.getElementById('quizTopicSelect');
         if (!pdfSel || !topicSel) return;
@@ -923,14 +1002,6 @@ const LearnMode = (() => {
 
     // Hook #pdfScope & #quizTopicSelect
     document.addEventListener('DOMContentLoaded', () => {
-        const peekBtn = document.getElementById('peekAnswerBtn');
-        if (peekBtn) {
-            peekBtn.addEventListener('click', () => {
-                if (!state.answeredCurrent && state.questions[state.currentIndex]) {
-                    submitAnswer('PEEK', peekBtn);
-                }
-            });
-        }
         const pdfSel = document.getElementById('pdfScope');
         const topicSel = document.getElementById('quizTopicSelect');
         const topicInp = document.getElementById('topicFilter');
