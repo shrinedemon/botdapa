@@ -14,7 +14,7 @@ define('DB_PASS', ''); // Default XAMPP/Laragon biasanya kosong
 // 2. Konfigurasi API AI (Google Gemini API)
 // Dapatkan API Key gratis di: https://aistudio.google.com/apikey
 define('GEMINI_API_KEY', 'MASUKKAN_GEMINI_API_KEY_ANDA_DISINI');
-define('GEMINI_MODEL', 'gemini-2.5-flash');
+define('GEMINI_MODEL', 'gemini-3.5-flash-lite');
 
 // 3. Pengaturan cURL SSL untuk Lokal Windows (XAMPP)
 // Jika muncul error "SSL certificate problem: unable to get local issuer certificate",

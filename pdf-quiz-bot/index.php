@@ -260,6 +260,12 @@
                             <option value="">Semua PDF</option>
                         </select>
                     </div>
+                    <div class="learn-field">
+                        <label for="learnSubtopicSelect">Bab / Tipe Soal (Dari PDF)</label>
+                        <select id="learnSubtopicSelect">
+                            <option value="">-- Pilih atau ketik manual --</option>
+                        </select>
+                    </div>
                     <div class="learn-field learn-field-steps">
                         <label for="learnStepsSelect">Jumlah Step</label>
                         <select id="learnStepsSelect">

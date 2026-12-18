@@ -794,6 +794,24 @@ const LearnMode = (() => {
         el('learnTopicInput').focus();
     }
 
+    async function loadTopics() {
+        const docSel = el('learnDocSelect');
+        const subSel = el('learnSubtopicSelect');
+        if (!docSel || !subSel) return;
+
+        const docId = docSel.value || '';
+        subSel.innerHTML = '<option value="">Memuat daftar bab...</option>';
+        try {
+            const res = await fetch(`api/learn_topics.php?document_id=${encodeURIComponent(docId)}`);
+            const json = await res.json();
+            const topics = (json.success && json.data && Array.isArray(json.data.topics)) ? json.data.topics : [];
+            subSel.innerHTML = '<option value="">-- Pilih atau ketik manual --</option>' +
+                topics.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+        } catch (_) {
+            subSel.innerHTML = '<option value="">-- Ketik topik manual --</option>';
+        }
+    }
+
     function init() {
         const form = el('learnSetupForm');
         if (!form) return;
@@ -801,9 +819,16 @@ const LearnMode = (() => {
             e.preventDefault();
             start();
         });
+        el('learnDocSelect').addEventListener('change', loadTopics);
+        el('learnSubtopicSelect').addEventListener('change', (e) => {
+            if (e.target.value) {
+                el('learnTopicInput').value = e.target.value;
+            }
+        });
         el('learnNextBtn').addEventListener('click', () => nextStep(null));
         el('learnResetBtn').addEventListener('click', resetSession);
         el('learnNewTopicBtn').addEventListener('click', resetSession);
+        loadTopics();
         restoreIfActive();
     }
 
