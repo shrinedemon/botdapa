@@ -255,7 +255,7 @@ STRICT RULES:
    - "key_points": 3 to 4 sharp, scannable bullet points (max 20 words each).
    - "deep_explanation": 1 to 2 concise, high-clarity paragraphs explaining the "why" and "how".
    - "pdf_example": 1 concrete example, case, or quote drawn directly from the PDF excerpts.
-   - "checkpoint": 1 sharp multiple-choice question (A, B, C, D) testing comprehension of THIS step only, with a brief 1-sentence explanation.
+   - "checkpoint": 1 sharp, 100% SELF-CONTAINED multiple-choice question (A, B, C, D) testing comprehension of THIS step only, with a brief 1-sentence explanation. If it is a logic/math/case problem (or taken from a PDF practice question), include ALL premises, rules, and numbers directly in "question". NEVER use vague references like "dengan ketentuan tertentu", "berdasarkan ilustrasi", or "seperti pada gambar".
 5. LANGUAGE: Match the language of the user's topic (Indonesian if the topic is in Indonesian, English if in English).
 6. OUTPUT FORMAT: Return ONLY valid JSON matching the required schema.
 SYS;
