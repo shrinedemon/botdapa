@@ -110,9 +110,11 @@ function unlockAudio() {
     }
 }
 
-function setDjBadgeVisible(visible) {
+function setDjBadgeVisible(playing) {
     const badge = document.getElementById('djPlayingBadge');
-    if (badge) badge.classList.toggle('hidden', !visible);
+    if (!badge) return;
+    badge.classList.toggle('dj-playing-pill', playing);
+    badge.textContent = playing ? '🔥🎧 DJ ON FIRE' : '🎧 Tes DJ';
 }
 
 function playTone(freq, duration = 0.12, type = 'sine', gainVal = 0.08, delay = 0) {
@@ -167,17 +169,31 @@ const sfx = {
             return;
         }
 
-        const ctx = getAudioCtx();
-        if (ctx && ctx.state === 'suspended') {
-            try { await ctx.resume(); } catch (_) {}
-        }
+        // 1. Prioritas Utama: Elemen <audio id="djStreakAudio"> (native MP3 streaming, tanpa await ctx.resume deadlock)
+        const domAudio = document.getElementById('djStreakAudio') || sfx._djAudio || new Audio('assets/audio/dj_streak.mp3');
+        sfx._djAudio = domAudio;
+        domAudio.muted = false;
+        domAudio.loop = true;
+        domAudio.volume = 1.0;
 
-        // 1. Prioritas Utama: Web Audio Buffer (gapless loop + volume kencang 1.4x + bebas blokir autoplay setelah await)
+        try {
+            await domAudio.play();
+            if (!sfx._djWanted || !state.soundOn) {
+                domAudio.pause();
+                domAudio.currentTime = 0;
+                return;
+            }
+            sfx._isDjPlaying = true;
+            setDjBadgeVisible(true);
+            return;
+        } catch (_) {}
+
+        // 2. Fallback Kedua: Web Audio Buffer (jika audioCtx sudah running)
+        const ctx = getAudioCtx();
         if (!djAudioBuffer && djRawBytes) {
             await ensureDjBufferDecoded();
         }
-        if (!sfx._djWanted || !state.soundOn) return;
-        if (sfx._isDjPlaying) return;
+        if (!sfx._djWanted || !state.soundOn || sfx._isDjPlaying) return;
 
         if (ctx && djAudioBuffer) {
             try {
@@ -200,27 +216,8 @@ const sfx = {
             } catch (_) {}
         }
 
-        // 2. Fallback Kedua: Elemen <audio id="djStreakAudio"> di DOM
-        const domAudio = document.getElementById('djStreakAudio') || sfx._djAudio || new Audio('assets/audio/dj_streak.mp3');
-        sfx._djAudio = domAudio;
-        domAudio.muted = false;
-        domAudio.loop = true;
-        domAudio.volume = 1.0;
-
-        try {
-            await domAudio.play();
-            if (!sfx._djWanted || !state.soundOn) {
-                domAudio.pause();
-                domAudio.currentTime = 0;
-                return;
-            }
-            sfx._isDjPlaying = true;
-            setDjBadgeVisible(true);
-            return;
-        } catch (_) {
-            // 3. Fallback Ketiga: Web Audio Synth DJ Beat
-            sfx._startSynthFallback();
-        }
+        // 3. Fallback Ketiga: Web Audio Synth DJ Beat
+        sfx._startSynthFallback();
     },
     _startSynthFallback: () => {
         if (!state.soundOn || sfx._djTimer || !sfx._djWanted) return;
@@ -386,11 +383,16 @@ function bindEvents() {
         });
     });
 
-    // Badge indikator DJ (klik untuk mematikan musik DJ manual jika diinginkan)
+    // Tombol Tes / Indikator DJ (klik untuk tes putar atau hentikan manual)
     const djBadge = document.getElementById('djPlayingBadge');
     if (djBadge) {
         djBadge.addEventListener('click', () => {
-            sfx.stopDjLoop();
+            unlockAudio();
+            if (sfx._isDjPlaying) {
+                sfx.stopDjLoop();
+            } else {
+                sfx.startDjLoop();
+            }
         });
     }
 

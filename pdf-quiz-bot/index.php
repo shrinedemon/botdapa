@@ -28,7 +28,7 @@
             </nav>
 
             <div class="topbar-actions">
-                <button id="djPlayingBadge" class="icon-pill dj-playing-pill hidden" title="Klik untuk menghentikan musik DJ">🔥🎧 DJ ON FIRE</button>
+                <button id="djPlayingBadge" class="icon-pill" title="Putar / Hentikan Lagu DJ Streak">🎧 Tes DJ</button>
                 <button id="soundToggleBtn" class="icon-pill" title="Suara Efek Game">🔊 SFX ON</button>
                 <div id="dbStatusBadge" class="status-pill loading">Memeriksa DB...</div>
             </div>
