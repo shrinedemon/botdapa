@@ -54,6 +54,52 @@ const sfx = {
     },
     victory: () => {
         [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.09, i * 0.11));
+    },
+    _djTimer: null,
+    _djStep: 0,
+    startDjLoop: () => {
+        if (!state.soundOn || sfx._djTimer) return;
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        if (ctx.state === 'suspended') ctx.resume();
+
+        // 128 BPM DJ/Arcade loop (16th-note step = ~117ms, 256 steps = ~30 detik loop)
+        const bassNotes = [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83];
+        const leadNotes = [440, 523.25, 659.25, 587.33, 440, 659.25, 783.99, 659.25];
+        sfx._djStep = 0;
+
+        sfx._djTimer = setInterval(() => {
+            if (!state.soundOn) {
+                sfx.stopDjLoop();
+                return;
+            }
+            const step = sfx._djStep % 256;
+            // Kick on every beat (every 4 steps)
+            if (step % 4 === 0) {
+                playTone(95, 0.13, 'sine', 0.28, 0);
+            }
+            // Hi-hat on off-beats
+            if (step % 4 === 2) {
+                playTone(1400, 0.035, 'square', 0.07, 0);
+            }
+            // Bassline every 2 steps
+            if (step % 2 === 0) {
+                const b = bassNotes[(step / 2) % bassNotes.length];
+                playTone(b, 0.15, 'sawtooth', 0.13, 0);
+            }
+            // Synth arpeggio
+            if (step % 4 === 0 || step % 4 === 3) {
+                const l = leadNotes[Math.floor(step / 2) % leadNotes.length];
+                playTone(l, 0.1, 'triangle', 0.11, 0);
+            }
+            sfx._djStep++;
+        }, 117);
+    },
+    stopDjLoop: () => {
+        if (sfx._djTimer) {
+            clearInterval(sfx._djTimer);
+            sfx._djTimer = null;
+        }
     }
 };
 
@@ -164,6 +210,7 @@ function bindEvents() {
         state.soundOn = !state.soundOn;
         e.target.textContent = state.soundOn ? '🔊 SFX ON' : '🔇 SFX OFF';
         if (state.soundOn) sfx.click();
+        else sfx.stopDjLoop();
     });
 
     // Pilih jumlah soal 1 - 10
@@ -253,6 +300,17 @@ async function startQuiz(e) {
         }
 
         state.sessionId = data.session_id;
+
+        const noteBox = document.getElementById('quizStudyNote');
+        const noteText = document.getElementById('quizStudyNoteText');
+        if (noteBox && noteText) {
+            if (data.study_note) {
+                noteText.textContent = data.study_note;
+                noteBox.classList.remove('hidden');
+            } else {
+                noteBox.classList.add('hidden');
+            }
+        }
         state.questions = data.questions;
         state.currentIndex = 0;
         state.score = 0;
@@ -352,10 +410,12 @@ async function submitAnswer(questionId, selectedOption) {
         if (data.is_correct) {
             selectedBtn.classList.add('correct');
             sfx.correct();
+            if (state.streak >= 1) sfx.startDjLoop();
         } else {
             selectedBtn.classList.add('wrong');
             if (correctBtn) correctBtn.classList.add('correct');
             sfx.wrong();
+            sfx.stopDjLoop();
         }
 
         state.score += data.points_earned;
@@ -438,6 +498,7 @@ async function finishQuiz() {
             </div>
         `).join('');
 
+        sfx.stopDjLoop();
         sfx.victory();
         showQuizView('resultView');
     } catch (err) {
@@ -641,6 +702,7 @@ const LearnMode = (() => {
             .map(s => `<li>${escapeHtml(s)}</li>`)
             .join('');
 
+        sfx.stopDjLoop();
         sfx.victory();
         showSection('learnCompleteCard');
     }
@@ -829,8 +891,56 @@ const LearnMode = (() => {
         el('learnResetBtn').addEventListener('click', resetSession);
         el('learnNewTopicBtn').addEventListener('click', resetSession);
         loadTopics();
+        loadQuizTopics();
         restoreIfActive();
     }
+
+    async function loadQuizTopics() {
+        const peekBtn = document.getElementById('peekAnswerBtn');
+        if (peekBtn) {
+            peekBtn.addEventListener('click', () => {
+                if (!state.answeredCurrent && state.questions[state.currentIndex]) {
+                    submitAnswer('PEEK', peekBtn);
+                }
+            });
+        }
+        const pdfSel = document.getElementById('pdfScope');
+        const topicSel = document.getElementById('quizTopicSelect');
+        if (!pdfSel || !topicSel) return;
+
+        const docId = (pdfSel.value && pdfSel.value !== 'all') ? pdfSel.value : '';
+        topicSel.innerHTML = '<option value="">Memuat daftar bab & tipe soal...</option>';
+        try {
+            const res = await fetch(`api/learn_topics.php?document_id=${encodeURIComponent(docId)}`);
+            const json = await res.json();
+            const topics = (json.success && json.data && Array.isArray(json.data.topics)) ? json.data.topics : [];
+            topicSel.innerHTML = '<option value="">-- Acak Seluruh Halaman / Ketik Manual --</option>' +
+                topics.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+        } catch (_) {
+            topicSel.innerHTML = '<option value="">-- Acak Seluruh Halaman --</option>';
+        }
+    }
+
+    // Hook #pdfScope & #quizTopicSelect
+    document.addEventListener('DOMContentLoaded', () => {
+        const peekBtn = document.getElementById('peekAnswerBtn');
+        if (peekBtn) {
+            peekBtn.addEventListener('click', () => {
+                if (!state.answeredCurrent && state.questions[state.currentIndex]) {
+                    submitAnswer('PEEK', peekBtn);
+                }
+            });
+        }
+        const pdfSel = document.getElementById('pdfScope');
+        const topicSel = document.getElementById('quizTopicSelect');
+        const topicInp = document.getElementById('topicFilter');
+        if (pdfSel) pdfSel.addEventListener('change', loadQuizTopics);
+        if (topicSel && topicInp) {
+            topicSel.addEventListener('change', (e) => {
+                topicInp.value = e.target.value;
+            });
+        }
+    });
 
     return { init, start };
 })();

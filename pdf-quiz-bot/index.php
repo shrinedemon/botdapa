@@ -80,7 +80,11 @@
 
                         <div class="form-row">
                             <div class="form-group">
-                                <label for="topicFilter">Filter Topik / Bab (Opsional)</label>
+                                <label for="quizTopicSelect">Pilih Bab / Tipe / Variasi Soal (Opsional)</label>
+                                <select id="quizTopicSelect">
+                                    <option value="">-- Acak Seluruh Halaman / Ketik Manual --</option>
+                                </select>
+                                <label for="topicFilter" style="margin-top:0.5rem;">Filter Topik / Bab Manual (Opsional)</label>
                                 <input type="text" id="topicFilter" placeholder="Kosongkan untuk acak seluruh halaman...">
                             </div>
                             <div class="form-group">
@@ -147,6 +151,11 @@
                     </div>
                 </div>
 
+                <div id="quizStudyNote" class="card quiz-study-note hidden" style="margin-bottom:1rem; border-left:4px solid #38bdf8; background:rgba(15,23,42,0.85);">
+                    <div style="font-size:0.8rem; font-weight:700; text-transform:uppercase; color:#38bdf8; margin-bottom:0.35rem;">📖 Materi Singkat (Sesuai PDF)</div>
+                    <p id="quizStudyNoteText" style="margin:0; color:#e2e8f0; line-height:1.6; font-size:0.95rem;"></p>
+                </div>
+
                 <div class="card question-card" id="questionCard">
                     <div class="q-meta">
                         <span class="q-badge" id="qBadge">SOAL #1</span>
@@ -156,6 +165,10 @@
                     <h2 id="questionText" class="q-text">Memuat soal...</h2>
 
                     <div class="options-grid" id="optionsGrid">
+                    </div>
+                    <div style="margin-top:0.65rem; text-align:right;">
+                        <button type="button" id="peekAnswerBtn" class="btn-ghost-sm">👁️ Lihat Jawaban</button>
+                    </div>
                         <!-- Diisi JS -->
                     </div>
 

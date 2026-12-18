@@ -11,7 +11,7 @@ $questionId    = (int)($input['question_id'] ?? 0);
 $selected      = strtoupper(trim($input['selected_option'] ?? ''));
 $currentStreak = max(0, (int)($input['current_streak'] ?? 0));
 
-if ($sessionId <= 0 || $questionId <= 0 || !in_array($selected, ['A', 'B', 'C', 'D'], true)) {
+if ($sessionId <= 0 || $questionId <= 0 || !in_array($selected, ['A', 'B', 'C', 'D', 'E', 'PEEK'], true)) {
     jsonResponse(['success' => false, 'error' => 'Parameter jawaban tidak valid.'], 400);
 }
 
@@ -67,7 +67,8 @@ try {
         SET user_option = ?, is_correct = ?, answered_at = NOW()
         WHERE id = ?
     ");
-    $updQ->execute([$selected, $isCorrect ? 1 : 0, $questionId]);
+    $dbOption = ($selected === 'PEEK') ? '-' : $selected;
+    $updQ->execute([$dbOption, $isCorrect ? 1 : 0, $questionId]);
 
     $updS = $pdo->prepare("
         UPDATE quiz_sessions

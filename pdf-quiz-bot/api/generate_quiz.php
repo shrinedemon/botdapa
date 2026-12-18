@@ -52,6 +52,7 @@ Aturan wajib:
 5. Kunci jawaban (correct_option) hanya boleh huruf kapital: "A", "B", "C", "D", atau "E". Variasikan posisi kunci jawaban agar acak.
 6. Keluarkan HANYA JSON valid dengan struktur persis berikut:
 {
+  "study_note": "Ringkasan materi singkat (2-4 kalimat) langsung dari teks PDF sesuai topik/bab yang dipilih sebagai pembelajaran sebelum menjawab soal.",
   "questions": [
     {
       "question": "Teks pertanyaan?",
@@ -162,6 +163,7 @@ try {
     jsonResponse([
         'success'         => true,
         'session_id'      => $sessionId,
+        'study_note'      => trim($aiRes['data']['study_note'] ?? ''),
         'player_name'     => $playerName,
         'total_questions' => count($clientQuestions),
         'difficulty'      => $difficulty,

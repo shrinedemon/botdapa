@@ -37,20 +37,34 @@ function callGeminiAPI(string $prompt, bool $expectJson = false, float $temperat
         'generationConfig' => $generationConfig
     ];
 
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POST           => true,
-        CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-        CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
-        CURLOPT_TIMEOUT        => 90,
-        CURLOPT_SSL_VERIFYPEER => CURL_VERIFY_SSL,
-    ]);
+    $maxRetries = 2;
+    $response = '';
+    $curlErr  = '';
+    $httpCode = 0;
 
-    $response = curl_exec($ch);
-    $curlErr  = curl_error($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    for ($attempt = 0; $attempt <= $maxRetries; $attempt++) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST           => true,
+            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+            CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
+            CURLOPT_TIMEOUT        => 90,
+            CURLOPT_SSL_VERIFYPEER => CURL_VERIFY_SSL,
+        ]);
+
+        $response = curl_exec($ch);
+        $curlErr  = curl_error($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if (!$curlErr && $httpCode !== 429 && $httpCode !== 503) {
+            break;
+        }
+        if ($attempt < $maxRetries) {
+            usleep(1500000); // 1.5 detik sebelum retry
+        }
+    }
 
     if ($curlErr) {
         return [
