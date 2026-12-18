@@ -940,3 +940,18 @@ input[type="text"]:focus, select:focus { border-color: var(--accent); }
     0% { background-position: 200% 0; }
     100% { background-position: -200% 0; }
 }
+
+
+/* DJ Streak Live Indicator */
+.dj-playing-pill {
+    background: linear-gradient(135deg, rgba(249, 115, 22, 0.25), rgba(239, 68, 68, 0.25)) !important;
+    border: 1px solid rgba(251, 146, 60, 0.65) !important;
+    color: #fed7aa !important;
+    font-weight: 800;
+    animation: djPulseGlow 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes djPulseGlow {
+    0% { box-shadow: 0 0 6px rgba(249, 115, 22, 0.35); transform: scale(1); }
+    100% { box-shadow: 0 0 16px rgba(249, 115, 22, 0.75); transform: scale(1.03); }
+}

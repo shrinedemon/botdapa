@@ -28,6 +28,7 @@
             </nav>
 
             <div class="topbar-actions">
+                <button id="djPlayingBadge" class="icon-pill dj-playing-pill hidden" title="Klik untuk menghentikan musik DJ">🔥🎧 DJ ON FIRE</button>
                 <button id="soundToggleBtn" class="icon-pill" title="Suara Efek Game">🔊 SFX ON</button>
                 <div id="dbStatusBadge" class="status-pill loading">Memeriksa DB...</div>
             </div>
@@ -384,6 +385,7 @@
         </main>
     </div>
 
+    <audio id="djStreakAudio" src="assets/audio/dj_streak.mp3?v=<?= @filemtime(__DIR__ . '/assets/audio/dj_streak.mp3') ?: 1 ?>" preload="auto" loop></audio>
     <script src="assets/js/app.js?v=<?= @filemtime(__DIR__ . '/assets/js/app.js') ?: time() ?>"></script>
 </body>
 </html>

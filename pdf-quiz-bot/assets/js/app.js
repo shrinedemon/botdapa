@@ -18,31 +18,127 @@ const state = {
     elapsedSeconds: 0
 };
 
-// ---------------- WEB AUDIO GAME SFX (Tanpa file MP3) ----------------
+// ---------------- AUDIO ENGINE (Web Audio API + Pre-Decoded DJ MP3) ----------------
 let audioCtx = null;
-function playTone(freq, duration = 0.12, type = 'sine', gainVal = 0.08, delay = 0) {
-    if (!state.soundOn) return;
+let djRawBytes = null;
+let djAudioBuffer = null;
+let djDecodingPromise = null;
+let htmlAudioUnlocked = false;
+
+function getAudioCtx() {
     try {
         if (!audioCtx) {
             const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
             audioCtx = new Ctx();
         }
-        const now = audioCtx.currentTime + delay;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+    } catch (_) {
+        return null;
+    }
+}
+
+async function preloadDjMp3() {
+    try {
+        const audioEl = document.getElementById('djStreakAudio');
+        const url = (audioEl && audioEl.getAttribute('src')) || 'assets/audio/dj_streak.mp3';
+        const res = await fetch(url);
+        if (!res.ok) return;
+        djRawBytes = await res.arrayBuffer();
+        if (audioCtx) {
+            await ensureDjBufferDecoded();
+        }
+    } catch (_) {}
+}
+
+function ensureDjBufferDecoded() {
+    if (djAudioBuffer) return Promise.resolve(djAudioBuffer);
+    if (djDecodingPromise) return djDecodingPromise;
+    const ctx = getAudioCtx();
+    if (!ctx || !djRawBytes) return Promise.resolve(null);
+
+    djDecodingPromise = new Promise((resolve) => {
+        // slice(0) agar djRawBytes tidak detached jika perlu decode ulang
+        const copy = djRawBytes.slice(0);
+        ctx.decodeAudioData(
+            copy,
+            (decoded) => {
+                djAudioBuffer = decoded;
+                djDecodingPromise = null;
+                resolve(decoded);
+            },
+            () => {
+                djDecodingPromise = null;
+                resolve(null);
+            }
+        );
+    });
+    return djDecodingPromise;
+}
+
+// Dipanggil sinkron saat user klik / tekan tombol agar browser mengizinkan audio setelah await fetch()
+function unlockAudio() {
+    const ctx = getAudioCtx();
+    if (ctx && djRawBytes && !djAudioBuffer) {
+        ensureDjBufferDecoded();
+    }
+    if (!htmlAudioUnlocked) {
+        const el = document.getElementById('djStreakAudio');
+        if (el && el.paused && !sfx._isDjPlaying) {
+            htmlAudioUnlocked = true;
+            const prevMuted = el.muted;
+            el.muted = true;
+            const p = el.play();
+            if (p !== undefined) {
+                p.then(() => {
+                    if (!sfx._isDjPlaying && !sfx._djWanted) {
+                        el.pause();
+                        el.currentTime = 0;
+                    }
+                    el.muted = false;
+                }).catch(() => {
+                    el.muted = false;
+                    htmlAudioUnlocked = false;
+                });
+            } else {
+                el.muted = false;
+            }
+        }
+    }
+}
+
+function setDjBadgeVisible(visible) {
+    const badge = document.getElementById('djPlayingBadge');
+    if (badge) badge.classList.toggle('hidden', !visible);
+}
+
+function playTone(freq, duration = 0.12, type = 'sine', gainVal = 0.08, delay = 0) {
+    if (!state.soundOn) return;
+    try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
         osc.type = type;
         osc.frequency.setValueAtTime(freq, now);
         gain.gain.setValueAtTime(gainVal, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
         osc.connect(gain);
-        gain.connect(audioCtx.destination);
+        gain.connect(ctx.destination);
         osc.start(now);
         osc.stop(now + duration);
     } catch (_) {}
 }
 
 const sfx = {
-    click: () => playTone(520, 0.06, 'triangle', 0.05),
+    click: () => {
+        unlockAudio();
+        playTone(520, 0.06, 'triangle', 0.05);
+    },
     correct: () => {
         playTone(523.25, 0.11, 'triangle', 0.09, 0);
         playTone(659.25, 0.14, 'triangle', 0.09, 0.09);
@@ -55,41 +151,90 @@ const sfx = {
     victory: () => {
         [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.09, i * 0.11));
     },
+    _isDjPlaying: false,
+    _djWanted: false,
+    _djSource: null,
+    _djGain: null,
     _djAudio: null,
     _djTimer: null,
     _djStep: 0,
-    startDjLoop: () => {
+    startDjLoop: async () => {
         if (!state.soundOn) return;
-        // Jika MP3 sedang berjalan, biarkan lanjut tanpa restart
-        if (sfx._djAudio && !sfx._djAudio.paused) return;
-        if (sfx._djTimer) return;
-
-        if (!sfx._djAudio) {
-            sfx._djAudio = new Audio('assets/audio/dj_streak.mp3');
-            sfx._djAudio.loop = true;
-            sfx._djAudio.volume = 1.0;
+        sfx._djWanted = true;
+        // Jika sudah sedang berputar, biarkan terus menyala tanpa restart dari awal
+        if (sfx._isDjPlaying) {
+            setDjBadgeVisible(true);
+            return;
         }
-        sfx._djAudio.volume = 1.0;
-        const playPromise = sfx._djAudio.play();
-        if (playPromise !== undefined) {
-            playPromise.catch(() => {
-                // Fallback ke Web Audio synth beat jika browser/file gagal memutar MP3
-                sfx._startSynthFallback();
-            });
+
+        const ctx = getAudioCtx();
+        if (ctx && ctx.state === 'suspended') {
+            try { await ctx.resume(); } catch (_) {}
+        }
+
+        // 1. Prioritas Utama: Web Audio Buffer (gapless loop + volume kencang 1.4x + bebas blokir autoplay setelah await)
+        if (!djAudioBuffer && djRawBytes) {
+            await ensureDjBufferDecoded();
+        }
+        if (!sfx._djWanted || !state.soundOn) return;
+        if (sfx._isDjPlaying) return;
+
+        if (ctx && djAudioBuffer) {
+            try {
+                const src = ctx.createBufferSource();
+                src.buffer = djAudioBuffer;
+                src.loop = true;
+
+                const gainNode = ctx.createGain();
+                gainNode.gain.setValueAtTime(1.4, ctx.currentTime);
+
+                src.connect(gainNode);
+                gainNode.connect(ctx.destination);
+                src.start(0);
+
+                sfx._djSource = src;
+                sfx._djGain = gainNode;
+                sfx._isDjPlaying = true;
+                setDjBadgeVisible(true);
+                return;
+            } catch (_) {}
+        }
+
+        // 2. Fallback Kedua: Elemen <audio id="djStreakAudio"> di DOM
+        const domAudio = document.getElementById('djStreakAudio') || sfx._djAudio || new Audio('assets/audio/dj_streak.mp3');
+        sfx._djAudio = domAudio;
+        domAudio.muted = false;
+        domAudio.loop = true;
+        domAudio.volume = 1.0;
+
+        try {
+            await domAudio.play();
+            if (!sfx._djWanted || !state.soundOn) {
+                domAudio.pause();
+                domAudio.currentTime = 0;
+                return;
+            }
+            sfx._isDjPlaying = true;
+            setDjBadgeVisible(true);
+            return;
+        } catch (_) {
+            // 3. Fallback Ketiga: Web Audio Synth DJ Beat
+            sfx._startSynthFallback();
         }
     },
     _startSynthFallback: () => {
-        if (!state.soundOn || sfx._djTimer) return;
+        if (!state.soundOn || sfx._djTimer || !sfx._djWanted) return;
         const ctx = getAudioCtx();
         if (!ctx) return;
-        if (ctx.state === 'suspended') ctx.resume();
 
         const bassNotes = [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83];
         const leadNotes = [440, 523.25, 659.25, 587.33, 440, 659.25, 783.99, 659.25];
         sfx._djStep = 0;
+        sfx._isDjPlaying = true;
+        setDjBadgeVisible(true);
 
         sfx._djTimer = setInterval(() => {
-            if (!state.soundOn) {
+            if (!state.soundOn || !sfx._djWanted) {
                 sfx.stopDjLoop();
                 return;
             }
@@ -108,14 +253,29 @@ const sfx = {
         }, 117);
     },
     stopDjLoop: () => {
-        if (sfx._djAudio) {
-            sfx._djAudio.pause();
-            sfx._djAudio.currentTime = 0;
+        sfx._djWanted = false;
+        sfx._isDjPlaying = false;
+        if (sfx._djSource) {
+            try { sfx._djSource.stop(0); } catch (_) {}
+            try { sfx._djSource.disconnect(); } catch (_) {}
+            sfx._djSource = null;
+        }
+        if (sfx._djGain) {
+            try { sfx._djGain.disconnect(); } catch (_) {}
+            sfx._djGain = null;
+        }
+        const domAudio = document.getElementById('djStreakAudio') || sfx._djAudio;
+        if (domAudio) {
+            try {
+                domAudio.pause();
+                domAudio.currentTime = 0;
+            } catch (_) {}
         }
         if (sfx._djTimer) {
             clearInterval(sfx._djTimer);
             sfx._djTimer = null;
         }
+        setDjBadgeVisible(false);
     }
 };
 
@@ -129,6 +289,9 @@ function escapeHtml(str) {
 
 // ---------------- INIT & STATUS DB ----------------
 document.addEventListener('DOMContentLoaded', () => {
+    preloadDjMp3();
+    document.addEventListener('pointerdown', unlockAudio, { passive: true });
+    document.addEventListener('keydown', unlockAudio, { passive: true });
     bindEvents();
     loadStatus();
 });
@@ -220,9 +383,16 @@ function bindEvents() {
             document.getElementById('botTab').classList.toggle('active', tab === 'bot');
             const learnTab = document.getElementById('learnTab');
             if (learnTab) learnTab.classList.toggle('active', tab === 'learn');
-            if (tab !== 'quiz') sfx.stopDjLoop();
         });
     });
+
+    // Badge indikator DJ (klik untuk mematikan musik DJ manual jika diinginkan)
+    const djBadge = document.getElementById('djPlayingBadge');
+    if (djBadge) {
+        djBadge.addEventListener('click', () => {
+            sfx.stopDjLoop();
+        });
+    }
 
     // Sound Toggle
     document.getElementById('soundToggleBtn').addEventListener('click', (e) => {
@@ -272,7 +442,6 @@ function bindEvents() {
 
     // Main Lagi
     document.getElementById('playAgainBtn').addEventListener('click', () => {
-        sfx.stopDjLoop();
         sfx.click();
         showQuizView('lobbyView');
         loadStatus();
@@ -305,7 +474,6 @@ function showQuizView(viewId) {
 // ---------------- GAME LOOP: START QUIZ ----------------
 async function startQuiz(e) {
     e.preventDefault();
-    sfx.stopDjLoop();
     sfx.click();
 
     const payload = {
@@ -424,6 +592,7 @@ function renderCurrentQuestion() {
 async function submitAnswer(questionId, selectedOption) {
     if (state.answeredCurrent) return;
     state.answeredCurrent = true;
+    unlockAudio();
 
     const buttons = document.querySelectorAll('.opt-btn');
     buttons.forEach(b => (b.disabled = true));
@@ -465,7 +634,7 @@ async function submitAnswer(questionId, selectedOption) {
         if (data.is_correct) {
             if (selectedBtn) selectedBtn.classList.add('correct');
             sfx.correct();
-            if (state.streak >= 1) sfx.startDjLoop();
+            sfx.startDjLoop();
         } else if (isPeek) {
             if (correctBtn) correctBtn.classList.add('correct');
             sfx.click();
@@ -558,7 +727,6 @@ async function finishQuiz() {
             </div>
         `).join('');
 
-        sfx.stopDjLoop();
         sfx.victory();
         showQuizView('resultView');
     } catch (err) {
@@ -768,7 +936,6 @@ const LearnMode = (() => {
             .map(s => `<li>${escapeHtml(s)}</li>`)
             .join('');
 
-        sfx.stopDjLoop();
         sfx.victory();
         showSection('learnCompleteCard');
     }
@@ -813,6 +980,7 @@ const LearnMode = (() => {
 
     async function submitCheckpoint(selectedOption) {
         if (checkpointAnswered || !sessionToken) return;
+        unlockAudio();
         const optBtns = el('learnCheckpointOptions').querySelectorAll('.learn-opt-btn');
         optBtns.forEach(b => (b.disabled = true));
         const learnPeekBtn = el('learnPeekBtn');
@@ -864,9 +1032,16 @@ const LearnMode = (() => {
                     ? `<strong>👁️ Kunci Jawaban: ${escapeHtml(d.correct_option)}</strong>. ${escapeHtml(d.explanation)}`
                     : `<strong>❌ Kurang tepat (+${d.xp_awarded} XP).</strong> Jawaban benar: <b>${escapeHtml(d.correct_option)}</b>. ${escapeHtml(d.explanation)}`);
 
-            if (d.is_correct) sfx.correct();
-            else if (isPeek) sfx.click();
-            else sfx.wrong();
+            if (d.is_correct) {
+                sfx.correct();
+                sfx.startDjLoop();
+            } else if (isPeek) {
+                sfx.click();
+                sfx.stopDjLoop();
+            } else {
+                sfx.wrong();
+                sfx.stopDjLoop();
+            }
 
             el('learnNextArea').classList.remove('hidden');
         } catch (err) {
