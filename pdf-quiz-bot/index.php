@@ -1,9 +1,37 @@
+<?php
+// Deteksi otomatis URL IP Wi-Fi/LAN lokal agar mudah dibuka langsung dari HP
+$scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+$host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
+$basePath = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';
+$mobileLanUrl = "{$scheme}://{$host}{$basePath}";
+if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
+    $port = '';
+    if (strpos($host, ':') !== false) {
+        $port = ':' . explode(':', $host)[1];
+    } elseif (!empty($_SERVER['SERVER_PORT']) && !in_array((int)$_SERVER['SERVER_PORT'], [80, 443], true)) {
+        $port = ':' . (int)$_SERVER['SERVER_PORT'];
+    }
+    $lanIp = @gethostbyname(gethostname());
+    if ($lanIp && $lanIp !== '127.0.0.1' && filter_var($lanIp, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+        $mobileLanUrl = "{$scheme}://{$lanIp}{$port}{$basePath}";
+    }
+}
+?>
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PDF Quest — Bot & Game Kuis Berbasis 2 PDF</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0f1424">
+    <meta name="description" content="Latihan SKD TIU & TWK — Lakukan latihan sehari sekali minimal 100 soal.">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Latihan SKD">
+    <title>Latihan SKD — Bot & Game Kuis Berbasis PDF</title>
+    <link rel="manifest" href="manifest.webmanifest?v=2">
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png">
     <link rel="stylesheet" href="assets/css/style.css?v=<?= @filemtime(__DIR__ . '/assets/css/style.css') ?: time() ?>">
 </head>
 <body>
@@ -16,18 +44,20 @@
             <div class="brand">
                 <div class="brand-icon">⚡</div>
                 <div>
-                    <h1>PDF Quest</h1>
-                    <p class="brand-sub">AI Quiz Arena & Bot Referensi 2 PDF</p>
+                    <h1>Latihan SKD</h1>
+                    <p class="brand-sub">Lakukan latihan sehari sekali minimal 100 soal.</p>
                 </div>
             </div>
 
-            <nav class="mode-switch">
-                <button class="mode-btn active" data-tab="quiz" id="tabQuizBtn">🎮 Mode Kuis Game</button>
-                <button class="mode-btn" data-tab="bot" id="tabBotBtn">🤖 Bot Tanya Jawab</button>
-                <button class="mode-btn" data-tab="learn" id="tabLearnBtn">🎓 Mode /learn</button>
+            <nav class="mode-switch" aria-label="Pilih Mode Belajar">
+                <button class="mode-btn active" data-tab="quiz" id="tabQuizBtn"><span class="nav-ico">🎮</span><span class="nav-txt">Mode Kuis</span></button>
+                <button class="mode-btn" data-tab="bot" id="tabBotBtn"><span class="nav-ico">🤖</span><span class="nav-txt">Bot PDF</span></button>
+                <button class="mode-btn" data-tab="learn" id="tabLearnBtn"><span class="nav-ico">🎓</span><span class="nav-txt">Mode /learn</span></button>
             </nav>
 
             <div class="topbar-actions">
+                <button id="pwaInstallBtn" class="icon-pill pwa-install-pill hidden" title="Install Aplikasi Latihan SKD">📲 Install</button>
+                <button id="mobileAccessBtn" class="icon-pill" title="Buka & Install Aplikasi di HP">📱 HP / PWA</button>
                 <button id="djPlayingBadge" class="icon-pill" title="Putar / Hentikan Lagu DJ Streak">🎧 Tes DJ</button>
                 <button id="soundToggleBtn" class="icon-pill" title="Suara Efek Game">🔊 SFX ON</button>
                 <div id="dbStatusBadge" class="status-pill loading">Memeriksa DB...</div>
@@ -383,6 +413,46 @@
                 <button type="button" id="learnNewTopicBtn" class="btn-primary">🚀 Belajar Topik Baru</button>
             </section>
         </main>
+    </div>
+
+    <!-- MODAL AKSES HP & INSTALL PWA -->
+    <div id="mobileAccessModal" class="pwa-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pwaModalTitle">
+        <div class="card pwa-modal-card">
+            <div class="pwa-modal-head">
+                <h3 id="pwaModalTitle">📱 Buka & Install Latihan SKD di HP</h3>
+                <button type="button" id="closeMobileModalBtn" class="btn-ghost-sm" aria-label="Tutup">✕</button>
+            </div>
+            <p class="muted small" style="margin-bottom: 12px;">
+                Pastikan <strong>HP dan Laptop terhubung ke Wi-Fi / Hotspot yang sama</strong>, lalu scan QR atau buka link berikut di browser HP Anda:
+            </p>
+
+            <div class="pwa-qr-wrap">
+                <img
+                    id="mobileQrImg"
+                    src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=8&data=<?= urlencode($mobileLanUrl) ?>"
+                    alt="QR Link HP"
+                    width="160"
+                    height="160"
+                    loading="lazy"
+                    onerror="this.parentElement.classList.add('hidden')"
+                >
+            </div>
+
+            <div class="pwa-url-box">
+                <input type="text" id="mobileLanUrlInput" value="<?= htmlspecialchars($mobileLanUrl, ENT_QUOTES, 'UTF-8') ?>" readonly>
+                <button type="button" id="copyLanUrlBtn" class="btn-primary">📋 Salin</button>
+            </div>
+
+            <button type="button" id="modalPwaInstallBtn" class="btn-primary pwa-full-btn hidden">
+                📲 Install Aplikasi Sekarang
+            </button>
+
+            <div class="pwa-steps-box">
+                <div><strong>🤖 Android (Chrome):</strong> Buka link di atas → ketuk tombol <strong>📲 Install</strong> atau menu <strong>⋮ → Tambahkan ke layar utama</strong>.</div>
+                <div><strong>🍎 iPhone (Safari):</strong> Buka link di atas → ketuk tombol <strong>Share (⬆️) → Add to Home Screen</strong>.</div>
+                <div><strong>🌐 Hosting / Online:</strong> Seluruh kode memakai path relatif &amp; PWA standar, langsung siap di-upload ke cPanel/hosting HTTPS kapan saja.</div>
+            </div>
+        </div>
     </div>
 
     <audio id="djStreakAudio" src="assets/audio/dj_streak.mp3?v=<?= @filemtime(__DIR__ . '/assets/audio/dj_streak.mp3') ?: 1 ?>" preload="auto" loop></audio>

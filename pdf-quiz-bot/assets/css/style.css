@@ -964,3 +964,438 @@ input[type="text"]:focus, select:focus { border-color: var(--accent); }
     box-shadow: 0 0 14px rgba(250, 204, 21, 0.35) !important;
     background: rgba(250, 204, 21, 0.12) !important;
 }
+
+
+/* ============================================================
+   PWA MODAL, PORTABILITY & MOBILE-FIRST RESPONSIVE ENGINE
+   ============================================================ */
+
+/* Prevent long PDF names / dropdown items from causing horizontal overflow */
+.card,
+.form-group,
+.learn-field,
+.hud-item,
+.doc-item,
+.lb-item {
+    min-width: 0;
+}
+
+input[type="text"],
+select,
+.learn-field input,
+.learn-field select {
+    width: 100%;
+    max-width: 100%;
+    text-overflow: ellipsis;
+}
+
+.doc-item span:first-child,
+.learn-citation-pill,
+.src-chip,
+.q-text,
+.opt-btn span,
+.learn-opt-btn span,
+.msg-bubble,
+.review-q {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.mode-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    -webkit-tap-highlight-color: transparent;
+}
+
+button,
+select,
+input {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+
+/* Install Pill & Modal */
+.pwa-install-pill {
+    background: linear-gradient(135deg, #10b981, #059669) !important;
+    border-color: rgba(52, 211, 153, 0.65) !important;
+    color: #ffffff !important;
+    font-weight: 800 !important;
+    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+}
+
+.pwa-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    background: rgba(5, 8, 20, 0.78);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    animation: fadeIn 0.2s ease;
+}
+
+.pwa-modal-card {
+    width: 100%;
+    max-width: 460px;
+    max-height: 90dvh;
+    overflow-y: auto;
+    padding: 20px;
+}
+
+.pwa-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.pwa-modal-head h3 {
+    margin: 0;
+    font-size: 1.08rem;
+}
+
+.pwa-qr-wrap {
+    display: flex;
+    justify-content: center;
+    margin: 12px 0;
+}
+
+.pwa-qr-wrap img {
+    background: #ffffff;
+    padding: 8px;
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.pwa-url-box {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.pwa-url-box input {
+    flex: 1;
+    font-family: Consolas, monospace;
+    font-size: 0.85rem;
+    padding: 10px 12px;
+}
+
+.pwa-url-box .btn-primary {
+    padding: 10px 14px;
+    font-size: 0.88rem;
+    white-space: nowrap;
+}
+
+.pwa-full-btn {
+    width: 100%;
+    margin-bottom: 12px;
+}
+
+.pwa-steps-box {
+    background: rgba(15, 20, 36, 0.72);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 0.83rem;
+    color: #cbd5e1;
+    line-height: 1.5;
+}
+
+/* PWA Standalone Native Polish */
+@media (display-mode: standalone) {
+    body {
+        overscroll-behavior-y: contain;
+    }
+}
+
+/* Tablet & Mobile Layout (<= 680px) */
+@media (max-width: 680px) {
+    .app-shell {
+        padding: max(12px, env(safe-area-inset-top)) 12px calc(92px + env(safe-area-inset-bottom));
+    }
+
+    .topbar {
+        padding: 12px 14px;
+        gap: 10px;
+        margin-bottom: 14px;
+        border-radius: 15px;
+    }
+
+    .brand {
+        width: 100%;
+    }
+
+    .brand-icon {
+        width: 38px;
+        height: 38px;
+        font-size: 19px;
+        border-radius: 11px;
+        flex-shrink: 0;
+    }
+
+    .brand h1 {
+        font-size: 1.12rem;
+    }
+
+    .brand-sub {
+        font-size: 0.76rem;
+        line-height: 1.35;
+    }
+
+    .topbar-actions {
+        width: 100%;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .icon-pill,
+    .status-pill {
+        font-size: 0.75rem;
+        padding: 6px 10px;
+        min-height: 34px;
+        display: inline-flex;
+        align-items: center;
+    }
+
+    /* Native Bottom Tab Navigation Bar for Smartphone */
+    .mode-switch {
+        position: fixed;
+        left: 10px;
+        right: 10px;
+        bottom: max(8px, env(safe-area-inset-bottom));
+        z-index: 950;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+        padding: 6px;
+        background: rgba(15, 20, 36, 0.94);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(148, 163, 214, 0.28);
+        border-radius: 16px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+    }
+
+    .mode-btn {
+        flex-direction: column;
+        gap: 2px;
+        padding: 7px 4px;
+        border-radius: 11px;
+        font-size: 0.73rem;
+        min-height: 48px;
+    }
+
+    .mode-btn .nav-ico {
+        font-size: 1.1rem;
+        line-height: 1.1;
+    }
+
+    .card {
+        padding: 16px 14px;
+        border-radius: 15px;
+    }
+
+    .hero-card h2 {
+        font-size: 1.25rem;
+    }
+
+    /* Prevent iOS Safari input auto-zoom (must be >= 16px) */
+    input[type="text"],
+    select,
+    .learn-field input,
+    .learn-field select,
+    .pwa-url-box input {
+        font-size: 16px !important;
+        min-height: 46px;
+    }
+
+    .q-chip {
+        min-height: 42px;
+        font-size: 0.95rem;
+    }
+
+    .diff-btn {
+        min-height: 44px;
+        font-size: 0.88rem;
+    }
+
+    /* Arena HUD: Clean 4-column top stats + full-width progress bar */
+    .hud-bar {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px 6px;
+        padding: 12px 14px;
+        margin-bottom: 12px;
+    }
+
+    .hud-item {
+        min-width: 0;
+        align-items: center;
+        text-align: center;
+    }
+
+    .hud-label {
+        font-size: 0.62rem;
+    }
+
+    .hud-value {
+        font-size: 0.96rem;
+    }
+
+    .hud-progress-track {
+        grid-column: 1 / -1;
+        order: 5;
+        width: 100%;
+        height: 9px;
+    }
+
+    /* Question Card & Options on Phone */
+    .q-hint {
+        display: none;
+    }
+
+    .q-text {
+        font-size: 1.06rem;
+        line-height: 1.55;
+        margin-bottom: 16px;
+    }
+
+    .options-grid,
+    .learn-checkpoint-options {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .opt-btn,
+    .learn-opt-btn {
+        padding: 13px 13px;
+        min-height: 50px;
+        font-size: 0.93rem;
+        border-radius: 12px;
+    }
+
+    .opt-btn:active:not(:disabled),
+    .learn-opt-btn:active:not(:disabled) {
+        transform: scale(0.985);
+    }
+
+    .feedback-box {
+        padding: 14px;
+        margin-top: 16px;
+    }
+
+    .feedback-head {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .feedback-actions .btn-primary,
+    .result-actions .btn-primary,
+    #startQuizBtn,
+    #learnStartBtn,
+    #learnNextBtn,
+    #learnNewTopicBtn {
+        width: 100%;
+        min-height: 48px;
+    }
+
+    /* 2x2 Stats Grid on Result Screen */
+    .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+        margin: 16px 0;
+    }
+
+    .stat-box {
+        padding: 12px 10px;
+    }
+
+    .stat-val {
+        font-size: 1.22rem;
+    }
+
+    /* Bot Chat on Phone */
+    .chat-shell {
+        height: calc(100dvh - 220px);
+        min-height: 360px;
+    }
+
+    .chat-header {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 13px 14px;
+        gap: 10px;
+    }
+
+    .chat-header h2 {
+        font-size: 1.1rem;
+    }
+
+    .chat-messages {
+        padding: 14px 12px;
+    }
+
+    .msg {
+        max-width: 92%;
+    }
+
+    .chat-input-bar {
+        padding: 10px 12px;
+        gap: 8px;
+    }
+
+    .chat-input-bar .btn-primary {
+        padding: 10px 15px;
+        white-space: nowrap;
+    }
+
+    /* Mode /learn on Phone */
+    .learn-setup-form {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .learn-field,
+    .learn-field-topic,
+    .learn-field-steps,
+    .learn-field-btn {
+        width: 100%;
+        flex: none;
+        min-width: 0;
+    }
+
+    .learn-hud {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .learn-hud-right {
+        justify-content: space-between;
+    }
+
+    .learn-title {
+        font-size: 1.2rem;
+    }
+
+    .learn-checkpoint-box {
+        padding: 14px 12px;
+    }
+
+    .learn-next-area {
+        align-items: stretch;
+    }
+
+    .pwa-url-box {
+        flex-direction: column;
+    }
+}

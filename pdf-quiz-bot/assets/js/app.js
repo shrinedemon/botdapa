@@ -1244,3 +1244,109 @@ const LearnMode = (() => {
 document.addEventListener('DOMContentLoaded', () => {
     LearnMode.init();
 });
+
+
+// ============================================================
+// PWA (Service Worker, Install Prompt, Shortcut Tabs & HP Modal)
+// ============================================================
+(() => {
+    let deferredPwaPrompt = null;
+
+    // 1. Register Service Worker (aktif di localhost & HTTPS)
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('sw.js').catch(() => {});
+        });
+    }
+
+    // 2. Tangkap event install PWA native (Android / Desktop Chrome & Edge)
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPwaPrompt = e;
+        const topBtn = document.getElementById('pwaInstallBtn');
+        const modBtn = document.getElementById('modalPwaInstallBtn');
+        if (topBtn) topBtn.classList.remove('hidden');
+        if (modBtn) modBtn.classList.remove('hidden');
+    });
+
+    window.addEventListener('appinstalled', () => {
+        deferredPwaPrompt = null;
+        const topBtn = document.getElementById('pwaInstallBtn');
+        const modBtn = document.getElementById('modalPwaInstallBtn');
+        if (topBtn) topBtn.classList.add('hidden');
+        if (modBtn) modBtn.classList.add('hidden');
+    });
+
+    async function triggerPwaInstall() {
+        if (!deferredPwaPrompt) return;
+        sfx.click();
+        deferredPwaPrompt.prompt();
+        try {
+            await deferredPwaPrompt.userChoice;
+        } catch (_) {}
+        deferredPwaPrompt = null;
+        const topBtn = document.getElementById('pwaInstallBtn');
+        const modBtn = document.getElementById('modalPwaInstallBtn');
+        if (topBtn) topBtn.classList.add('hidden');
+        if (modBtn) modBtn.classList.add('hidden');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        // Handle PWA home-screen shortcut (?tab=quiz|bot|learn)
+        const params = new URLSearchParams(window.location.search);
+        const initialTab = params.get('tab');
+        if (initialTab && ['quiz', 'bot', 'learn'].includes(initialTab)) {
+            const targetBtn = document.querySelector(`.mode-btn[data-tab="${initialTab}"]`);
+            if (targetBtn) targetBtn.click();
+        }
+
+        const topInstallBtn = document.getElementById('pwaInstallBtn');
+        const modInstallBtn = document.getElementById('modalPwaInstallBtn');
+        if (topInstallBtn) topInstallBtn.addEventListener('click', triggerPwaInstall);
+        if (modInstallBtn) modInstallBtn.addEventListener('click', triggerPwaInstall);
+
+        // Modal Buka di HP / PWA
+        const modal = document.getElementById('mobileAccessModal');
+        const openBtn = document.getElementById('mobileAccessBtn');
+        const closeBtn = document.getElementById('closeMobileModalBtn');
+        const copyBtn = document.getElementById('copyLanUrlBtn');
+        const urlInput = document.getElementById('mobileLanUrlInput');
+
+        function closeModal() {
+            if (modal) modal.classList.add('hidden');
+        }
+
+        if (openBtn && modal) {
+            openBtn.addEventListener('click', () => {
+                sfx.click();
+                modal.classList.remove('hidden');
+            });
+        }
+        if (closeBtn) closeBtn.addEventListener('click', closeModal);
+        if (modal) {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) closeModal();
+            });
+        }
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+                closeModal();
+            }
+        });
+
+        if (copyBtn && urlInput) {
+            copyBtn.addEventListener('click', async () => {
+                sfx.click();
+                try {
+                    await navigator.clipboard.writeText(urlInput.value);
+                } catch (_) {
+                    urlInput.select();
+                    document.execCommand('copy');
+                }
+                const orig = copyBtn.textContent;
+                copyBtn.textContent = '✅ Tersalin';
+                setTimeout(() => { copyBtn.textContent = orig; }, 1800);
+            });
+        }
+    });
+})();

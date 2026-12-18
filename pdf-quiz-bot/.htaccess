@@ -6,6 +6,9 @@ Options -Indexes
     RewriteRule ^(config|database|cli|includes|uploads)/ - [F,L]
 </IfModule>
 
+# MIME type resmi untuk PWA Web App Manifest
+AddType application/manifest+json .webmanifest
+
 <FilesMatch "\.(sql|json|md|bat|lock)$">
     Require all denied
 </FilesMatch>
