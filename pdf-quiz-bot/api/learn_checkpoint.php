@@ -42,6 +42,18 @@ try {
     $lesson = json_decode($row['lesson_json'], true);
     $correctOption = strtoupper(trim((string)($lesson['checkpoint']['correct_option'] ?? '')));
     $explanation   = (string)($lesson['checkpoint']['explanation'] ?? '');
+
+    if ($selected === 'PEEK') {
+        jsonResponse([
+            'success' => true,
+            'data'    => [
+                'peek_only'      => true,
+                'correct_option' => $correctOption,
+                'explanation'    => $explanation,
+            ]
+        ]);
+    }
+
     $isCorrect     = ($selected === $correctOption);
 
     $xpAwarded = 0;

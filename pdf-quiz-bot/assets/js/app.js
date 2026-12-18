@@ -79,34 +79,11 @@ function ensureDjBufferDecoded() {
     return djDecodingPromise;
 }
 
-// Dipanggil sinkron saat user klik / tekan tombol agar browser mengizinkan audio setelah await fetch()
+// Dipanggil sinkron saat user klik / tekan tombol agar Web Audio siap sebelum await fetch()
 function unlockAudio() {
     const ctx = getAudioCtx();
     if (ctx && djRawBytes && !djAudioBuffer) {
         ensureDjBufferDecoded();
-    }
-    if (!htmlAudioUnlocked) {
-        const el = document.getElementById('djStreakAudio');
-        if (el && el.paused && !sfx._isDjPlaying) {
-            htmlAudioUnlocked = true;
-            const prevMuted = el.muted;
-            el.muted = true;
-            const p = el.play();
-            if (p !== undefined) {
-                p.then(() => {
-                    if (!sfx._isDjPlaying && !sfx._djWanted) {
-                        el.pause();
-                        el.currentTime = 0;
-                    }
-                    el.muted = false;
-                }).catch(() => {
-                    el.muted = false;
-                    htmlAudioUnlocked = false;
-                });
-            } else {
-                el.muted = false;
-            }
-        }
     }
 }
 
@@ -169,33 +146,15 @@ const sfx = {
             return;
         }
 
-        // 1. Prioritas Utama: Elemen <audio id="djStreakAudio"> (native MP3 streaming, tanpa await ctx.resume deadlock)
-        const domAudio = document.getElementById('djStreakAudio') || sfx._djAudio || new Audio('assets/audio/dj_streak.mp3');
-        sfx._djAudio = domAudio;
-        domAudio.muted = false;
-        domAudio.loop = true;
-        domAudio.volume = 1.0;
-
-        try {
-            await domAudio.play();
-            if (!sfx._djWanted || !state.soundOn) {
-                domAudio.pause();
-                domAudio.currentTime = 0;
-                return;
-            }
-            sfx._isDjPlaying = true;
-            setDjBadgeVisible(true);
-            return;
-        } catch (_) {}
-
-        // 2. Fallback Kedua: Web Audio Buffer (jika audioCtx sudah running)
         const ctx = getAudioCtx();
-        if (!djAudioBuffer && djRawBytes) {
+
+        // 1. Prioritas Utama: Web Audio Buffer jika AudioContext sudah running (bebas blokir setelah await fetch + volume 1.4x + loop mulus)
+        if (ctx && !djAudioBuffer && djRawBytes) {
             await ensureDjBufferDecoded();
         }
         if (!sfx._djWanted || !state.soundOn || sfx._isDjPlaying) return;
 
-        if (ctx && djAudioBuffer) {
+        if (ctx && ctx.state === 'running' && djAudioBuffer) {
             try {
                 const src = ctx.createBufferSource();
                 src.buffer = djAudioBuffer;
@@ -215,6 +174,25 @@ const sfx = {
                 return;
             } catch (_) {}
         }
+
+        // 2. Prioritas Kedua: Native HTML5 <audio id="djStreakAudio">
+        const domAudio = document.getElementById('djStreakAudio') || sfx._djAudio || new Audio('assets/audio/dj_streak.mp3');
+        sfx._djAudio = domAudio;
+        domAudio.muted = false;
+        domAudio.loop = true;
+        domAudio.volume = 1.0;
+
+        try {
+            await domAudio.play();
+            if (!sfx._djWanted || !state.soundOn) {
+                domAudio.pause();
+                domAudio.currentTime = 0;
+                return;
+            }
+            sfx._isDjPlaying = true;
+            setDjBadgeVisible(true);
+            return;
+        } catch (_) {}
 
         // 3. Fallback Ketiga: Web Audio Synth DJ Beat
         sfx._startSynthFallback();
@@ -431,13 +409,13 @@ function bindEvents() {
     // Soal Berikutnya
     document.getElementById('nextQuestionBtn').addEventListener('click', handleNextQuestion);
 
-    // Lihat Jawaban (Mode Kuis)
+    // Lihat Jawaban (Mode Kuis - Intip kunci tanpa mengunci soal agar user tetap bisa klik opsi benar!)
     const peekBtn = document.getElementById('peekAnswerBtn');
     if (peekBtn) {
         peekBtn.addEventListener('click', () => {
             const q = state.questions[state.currentIndex];
             if (!state.answeredCurrent && q) {
-                submitAnswer(q.id, 'PEEK');
+                peekQuizAnswer(q.id);
             }
         });
     }
@@ -584,11 +562,44 @@ function renderCurrentQuestion() {
     if (peekBtn) {
         peekBtn.disabled = false;
         peekBtn.style.opacity = '1';
+        peekBtn.textContent = '👁️ Lihat Jawaban';
     }
 
     const fb = document.getElementById('answerFeedback');
     fb.classList.add('hidden');
     fb.classList.remove('is-correct', 'is-wrong');
+}
+
+async function peekQuizAnswer(questionId) {
+    if (state.answeredCurrent) return;
+    sfx.click();
+    const peekBtn = document.getElementById('peekAnswerBtn');
+    if (peekBtn) peekBtn.disabled = true;
+
+    try {
+        const res = await fetch('api/check_answer.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                session_id: state.sessionId,
+                question_id: questionId,
+                selected_option: 'PEEK',
+                current_streak: state.streak
+            })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || 'Gagal memuat kunci jawaban.');
+
+        const correctBtn = document.querySelector(`.opt-btn[data-opt="${data.correct_option}"]`);
+        if (correctBtn) correctBtn.classList.add('peek-hint');
+        if (peekBtn) {
+            peekBtn.textContent = `👁️ Kunci: ${data.correct_option} (Klik opsi ${data.correct_option}!)`;
+            peekBtn.style.opacity = '0.9';
+        }
+    } catch (err) {
+        alert('Gagal melihat kunci jawaban: ' + err.message);
+        if (peekBtn) peekBtn.disabled = false;
+    }
 }
 
 async function submitAnswer(questionId, selectedOption) {
@@ -901,6 +912,7 @@ const LearnMode = (() => {
         if (learnPeekBtn) {
             learnPeekBtn.disabled = checkpointAnswered;
             learnPeekBtn.style.opacity = checkpointAnswered ? '0.45' : '1';
+            learnPeekBtn.textContent = '👁️ Lihat Jawaban';
         }
 
         // Suggested subtopics
@@ -977,6 +989,42 @@ const LearnMode = (() => {
             hideAll();
         } finally {
             el('learnStartBtn').disabled = false;
+        }
+    }
+
+    async function peekCheckpoint() {
+        if (checkpointAnswered || !sessionToken) return;
+        sfx.click();
+        const learnPeekBtn = el('learnPeekBtn');
+        if (learnPeekBtn) learnPeekBtn.disabled = true;
+
+        try {
+            const res = await fetch('api/learn_checkpoint.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    session_token: sessionToken,
+                    step_number: currentStep,
+                    selected_option: 'PEEK'
+                })
+            });
+            const json = await res.json();
+            if (!json.success) {
+                alert(json.error || 'Gagal melihat jawaban.');
+                if (learnPeekBtn) learnPeekBtn.disabled = false;
+                return;
+            }
+            const correctOpt = json.data.correct_option;
+            el('learnCheckpointOptions').querySelectorAll('.learn-opt-btn').forEach(btn => {
+                if (btn.dataset.opt === correctOpt) btn.classList.add('peek-hint');
+            });
+            if (learnPeekBtn) {
+                learnPeekBtn.textContent = `👁️ Kunci: ${correctOpt} (Klik opsi ${correctOpt}!)`;
+                learnPeekBtn.style.opacity = '0.9';
+            }
+        } catch (err) {
+            alert('Error: ' + err.message);
+            if (learnPeekBtn) learnPeekBtn.disabled = false;
         }
     }
 
@@ -1152,7 +1200,7 @@ const LearnMode = (() => {
         el('learnNewTopicBtn').addEventListener('click', resetSession);
         const learnPeekBtn = el('learnPeekBtn');
         if (learnPeekBtn) {
-            learnPeekBtn.addEventListener('click', () => submitCheckpoint('PEEK'));
+            learnPeekBtn.addEventListener('click', () => peekCheckpoint());
         }
         loadTopics();
         loadQuizTopics();

@@ -955,3 +955,12 @@ input[type="text"]:focus, select:focus { border-color: var(--accent); }
     0% { box-shadow: 0 0 6px rgba(249, 115, 22, 0.35); transform: scale(1); }
     100% { box-shadow: 0 0 16px rgba(249, 115, 22, 0.75); transform: scale(1.03); }
 }
+
+
+/* Non-locking Peek Hint Highlight */
+.opt-btn.peek-hint,
+.learn-opt-btn.peek-hint {
+    border-color: #facc15 !important;
+    box-shadow: 0 0 14px rgba(250, 204, 21, 0.35) !important;
+    background: rgba(250, 204, 21, 0.12) !important;
+}

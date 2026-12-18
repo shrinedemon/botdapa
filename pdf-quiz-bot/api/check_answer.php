@@ -30,6 +30,23 @@ if (!$q) {
     jsonResponse(['success' => false, 'error' => 'Soal tidak ditemukan.'], 404);
 }
 
+// Mode intip kunci jawaban (PEEK): jangan kunci soal di DB agar user tetap bisa klik opsi jawaban
+if ($selected === 'PEEK') {
+    $optMap = [
+        'A' => $q['option_a'],
+        'B' => $q['option_b'],
+        'C' => $q['option_c'],
+        'D' => $q['option_d'],
+        'E' => $q['option_e'] ?? '',
+    ];
+    jsonResponse([
+        'success'        => true,
+        'peek_only'      => true,
+        'correct_option' => $q['correct_option'],
+        'correct_text'   => $optMap[$q['correct_option']] ?? '',
+    ]);
+}
+
 // Cegah menjawab ulang soal yang sama
 if ($q['user_option'] !== null) {
     $optMap = [
