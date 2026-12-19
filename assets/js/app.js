@@ -305,7 +305,7 @@ async function loadStatus() {
         }
 
         // Render daftar PDF & dropdown
-        pdfScope.innerHTML = '<option value="all">Semua File PDF (Gabungan)</option>';
+        pdfScope.innerHTML = '<option value="all">Penulis bang hansu terpercaya</option>';
         botPdfScope.innerHTML = '<option value="all">Cari di Semua PDF</option>';
 
         if (data.documents.length === 0) {

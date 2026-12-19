@@ -74,21 +74,21 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
             <section id="lobbyView" class="grid-lobby">
                 <div class="card hero-card">
                     <div class="card-badge">ARENA PERSIAPAN</div>
-                    <h2>Uji Pemahaman dari 2 File PDF</h2>
+                    <h2>Ayok belajar SKD love</h2>
                     <p class="muted">
-                        Soal akan dibuat langsung dari isi PDF di database MySQL, muncul <strong>satu per satu</strong> seperti game, lengkap dengan poin combo, skor akhir, dan kutipan halaman asli.
+                        Nanti soalnya referensi asli dari to al faiz lohh love.
                     </p>
 
                     <form id="quizSetupForm" class="setup-form">
                         <div class="form-row">
                             <div class="form-group">
                                 <label for="playerName">Nama Pemain</label>
-                                <input type="text" id="playerName" placeholder="Masukkan namamu..." value="Challenger" maxlength="40" required>
+                                <input type="text" id="playerName" placeholder="Masukkan namamu..." value="Angel" maxlength="40" required>
                             </div>
                             <div class="form-group">
                                 <label for="pdfScope">Sumber PDF</label>
                                 <select id="pdfScope">
-                                    <option value="all">Semua File PDF (Gabungan)</option>
+                                    <option value="all">Penulis bang hansu terpercaya</option>
                                 </select>
                             </div>
                         </div>
@@ -100,13 +100,13 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                                     <option value="">-- Acak Seluruh Halaman / Ketik Manual --</option>
                                 </select>
                                 <label for="topicFilter" style="margin-top:0.5rem;">Filter Topik / Bab Manual (Opsional)</label>
-                                <input type="text" id="topicFilter" placeholder="Kosongkan untuk acak seluruh halaman...">
+                                <input type="text" id="topicFilter" placeholder="kosongkan saja love opsional kok tapi bisa">
                             </div>
                             <div class="form-group">
                                 <label>Tingkat Kesulitan</label>
                                 <div class="diff-toggle">
-                                    <button type="button" class="diff-btn active" data-diff="normal">⭐ Normal (100 XP)</button>
-                                    <button type="button" class="diff-btn" data-diff="hard">🔥 Hard (150 XP)</button>
+                                    <button type="button" class="diff-btn active" data-diff="normal">⭐ Biasa (100 XP)</button>
+                                    <button type="button" class="diff-btn" data-diff="hard">🔥 Gacor (150 XP)</button>
                                 </div>
                             </div>
                         </div>
