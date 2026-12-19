@@ -6,7 +6,7 @@
 
 const state = {
     soundOn: true,
-    selectedCount: 5,
+    selectedCount: 1,
     difficulty: 'normal',
     sessionId: null,
     questions: [],
@@ -420,7 +420,10 @@ function bindEvents() {
         });
     }
 
-    // Main Lagi
+    // Lanjut (generate soal baru) & Kembali ke lobby
+    document.getElementById('continueQuizBtn').addEventListener('click', () => {
+        startQuiz();
+    });
     document.getElementById('playAgainBtn').addEventListener('click', () => {
         sfx.click();
         showQuizView('lobbyView');
@@ -453,7 +456,7 @@ function showQuizView(viewId) {
 
 // ---------------- GAME LOOP: START QUIZ ----------------
 async function startQuiz(e) {
-    e.preventDefault();
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
     sfx.click();
 
     const payload = {

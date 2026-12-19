@@ -94,13 +94,13 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                         </div>
 
                         <div class="form-group">
-                            <label>Jumlah Pertanyaan: <strong id="qCountDisplay" class="accent-text">5 Soal</strong></label>
+                            <label>Jumlah Pertanyaan: <strong id="qCountDisplay" class="accent-text">1 Soal</strong></label>
                             <div class="quest-selector" id="questSelector">
-                                <button type="button" class="q-chip" data-val="1">1</button>
+                                <button type="button" class="q-chip active" data-val="1">1</button>
                                 <button type="button" class="q-chip" data-val="2">2</button>
                                 <button type="button" class="q-chip" data-val="3">3</button>
                                 <button type="button" class="q-chip" data-val="4">4</button>
-                                <button type="button" class="q-chip active" data-val="5">5</button>
+                                <button type="button" class="q-chip" data-val="5">5</button>
                                 <button type="button" class="q-chip" data-val="6">6</button>
                                 <button type="button" class="q-chip" data-val="7">7</button>
                                 <button type="button" class="q-chip" data-val="8">8</button>
@@ -245,8 +245,9 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                         </div>
                     </div>
 
-                    <div class="result-actions">
-                        <button id="playAgainBtn" class="btn-primary btn-glow">🔄 Main Lagi</button>
+                    <div class="result-actions" style="display:flex; gap:0.75rem; justify-content:center; flex-wrap:wrap;">
+                        <button id="continueQuizBtn" class="btn-primary btn-glow">➡️ Lanjut (Soal Baru)</button>
+                        <button id="playAgainBtn" class="btn-ghost-sm" style="padding:0.75rem 1.25rem; font-size:0.95rem;">⬅️ Kembali</button>
                     </div>
                 </div>
 
