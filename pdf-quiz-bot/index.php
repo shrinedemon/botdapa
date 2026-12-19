@@ -93,22 +93,6 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                             </div>
                         </div>
 
-                        <div class="form-group">
-                            <label>Jumlah Pertanyaan: <strong id="qCountDisplay" class="accent-text">1 Soal</strong></label>
-                            <div class="quest-selector" id="questSelector">
-                                <button type="button" class="q-chip active" data-val="1">1</button>
-                                <button type="button" class="q-chip" data-val="2">2</button>
-                                <button type="button" class="q-chip" data-val="3">3</button>
-                                <button type="button" class="q-chip" data-val="4">4</button>
-                                <button type="button" class="q-chip" data-val="5">5</button>
-                                <button type="button" class="q-chip" data-val="6">6</button>
-                                <button type="button" class="q-chip" data-val="7">7</button>
-                                <button type="button" class="q-chip" data-val="8">8</button>
-                                <button type="button" class="q-chip" data-val="9">9</button>
-                                <button type="button" class="q-chip" data-val="10">10</button>
-                            </div>
-                        </div>
-
                         <div class="form-row">
                             <div class="form-group">
                                 <label for="quizTopicSelect">Pilih Bab / Tipe / Variasi Soal (Opsional)</label>

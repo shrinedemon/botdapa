@@ -389,7 +389,8 @@ function bindEvents() {
             document.querySelectorAll('.q-chip').forEach(c => c.classList.remove('active'));
             chip.classList.add('active');
             state.selectedCount = parseInt(chip.dataset.val, 10);
-            document.getElementById('qCountDisplay').textContent = `${state.selectedCount} Soal`;
+            const qDisp = document.getElementById('qCountDisplay');
+            if (qDisp) qDisp.textContent = `${state.selectedCount} Soal`;
         });
     });
 
