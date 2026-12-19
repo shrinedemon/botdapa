@@ -56,6 +56,11 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
             </nav>
 
             <div class="topbar-actions">
+                <div class="theme-switcher" role="group" aria-label="Pilih Tema Warna">
+                    <button type="button" class="theme-dot active" data-theme="default" title="Tema Default (Biru/Ungu)" style="background:linear-gradient(135deg,#6c8cff,#a855f7);"></button>
+                    <button type="button" class="theme-dot" data-theme="pink" title="Tema Pink" style="background:linear-gradient(135deg,#f472b6,#ec4899);"></button>
+                    <button type="button" class="theme-dot" data-theme="green" title="Tema Hijau" style="background:linear-gradient(135deg,#34d399,#10b981);"></button>
+                </div>
                 <button id="pwaInstallBtn" class="icon-pill pwa-install-pill hidden" title="Install Aplikasi Latihan SKD">📲 Install</button>
                 <button id="mobileAccessBtn" class="icon-pill" title="Buka & Install Aplikasi di HP">📱 HP / PWA</button>
                 <button id="djPlayingBadge" class="icon-pill" title="Putar / Hentikan Lagu DJ Streak">🎧 Tes DJ</button>

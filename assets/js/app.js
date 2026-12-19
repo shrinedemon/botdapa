@@ -262,8 +262,29 @@ function escapeHtml(str) {
         .replace(/"/g, '&quot;');
 }
 
+// ---------------- THEME SWITCHER ----------------
+function applyTheme(theme) {
+    if (theme === 'pink' || theme === 'green') {
+        document.documentElement.setAttribute('data-theme', theme);
+    } else {
+        document.documentElement.removeAttribute('data-theme');
+        theme = 'default';
+    }
+    localStorage.setItem('skd_theme', theme);
+    document.querySelectorAll('.theme-dot').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.theme === theme);
+    });
+}
+
 // ---------------- INIT & STATUS DB ----------------
 document.addEventListener('DOMContentLoaded', () => {
+    applyTheme(localStorage.getItem('skd_theme') || 'default');
+    document.querySelectorAll('.theme-dot').forEach(btn => {
+        btn.addEventListener('click', () => {
+            sfx.click();
+            applyTheme(btn.dataset.theme || 'default');
+        });
+    });
     preloadDjMp3();
     document.addEventListener('pointerdown', unlockAudio, { passive: true });
     document.addEventListener('keydown', unlockAudio, { passive: true });
