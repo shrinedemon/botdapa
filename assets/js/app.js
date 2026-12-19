@@ -1243,10 +1243,10 @@ const LearnMode = (() => {
             const res = await fetch(`api/learn_topics.php?document_id=${encodeURIComponent(docId)}`);
             const json = await res.json();
             const topics = (json.success && json.data && Array.isArray(json.data.topics)) ? json.data.topics : [];
-            topicSel.innerHTML = '<option value="">-- Acak Seluruh Halaman / Ketik Manual --</option>' +
+            topicSel.innerHTML = '<option value="">jangan males baca love</option>' +
                 topics.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
         } catch (_) {
-            topicSel.innerHTML = '<option value="">-- Acak Seluruh Halaman --</option>';
+            topicSel.innerHTML = '<option value="">jangan males baca love</option>';
         }
     }
 
