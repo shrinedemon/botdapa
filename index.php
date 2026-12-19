@@ -100,7 +100,7 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
 
                         <div class="form-row">
                             <div class="form-group">
-                                <label for="quizTopicSelect">Pilih Bab / Tipe / Variasi Soal (Opsional)</label>
+                                <label for="quizTopicSelect">ayok love dipilih latihannya.</label>
                                 <select id="quizTopicSelect">
                                     <option value="">-- Acak Seluruh Halaman / Ketik Manual --</option>
                                 </select>
