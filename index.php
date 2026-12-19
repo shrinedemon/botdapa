@@ -102,7 +102,7 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                             <div class="form-group">
                                 <label for="quizTopicSelect">ayok love dipilih latihannya.</label>
                                 <select id="quizTopicSelect">
-                                    <option value="">-- Acak Seluruh Halaman / Ketik Manual --</option>
+                                    <option value="">jangan males baca love</option>
                                 </select>
                                 <label for="topicFilter" style="margin-top:0.5rem;">Filter Topik / Bab Manual (Opsional)</label>
                                 <input type="text" id="topicFilter" placeholder="kosongkan saja love opsional kok tapi bisa">
