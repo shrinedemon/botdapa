@@ -49,12 +49,12 @@ function fetchRelevantChunksForLearn(
     };
 
     // 1. Primary: FULLTEXT search
-    $params = [':topic' => $topic];
+    $params = [':topic' => $topic, ':topic2' => $topic];
     $sql = "SELECT c.id AS chunk_id, d.filename, c.page_number, c.content,
                    MATCH(c.content) AGAINST(:topic IN NATURAL LANGUAGE MODE) AS score
             FROM pdf_chunks c
             INNER JOIN pdf_documents d ON d.id = c.document_id
-            WHERE MATCH(c.content) AGAINST(:topic IN NATURAL LANGUAGE MODE) ";
+            WHERE MATCH(c.content) AGAINST(:topic2 IN NATURAL LANGUAGE MODE) ";
     if ($docId !== null && $docId > 0) {
         $sql .= " AND c.document_id = :doc_id ";
         $params[':doc_id'] = $docId;
