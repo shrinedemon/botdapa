@@ -117,7 +117,7 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                         </div>
 
                         <button type="submit" id="startQuizBtn" class="btn-primary btn-glow">
-                            🚀 MULAI PERMAINAN
+                            🐉 MULAI SPIN
                         </button>
                     </form>
                 </div>
