@@ -94,7 +94,9 @@ function searchRelevantChunks(string $query, string $pdfScope = 'all', int $limi
 
 /**
  * Ambil sampel halaman yang representatif untuk pembuatan soal kuis (1-10 soal).
- * Jika ada topicFilter, prioritaskan halaman relevan; jika kosong, ambil acak merata dari PDF.
+ * - Jika ada topicFilter, prioritaskan halaman relevan.
+ * - Jika pdfScope === 'all' dan tanpa topicFilter, rotasi konsisten: TIU -> TKP -> TWK
+ *   dan melacak halaman yang sudah keluar agar semua halaman terbaca tanpa berulang.
  */
 function sampleChunksForQuiz(string $pdfScope = 'all', ?string $topicFilter = null, int $chunkCount = 8): array {
     $pdo = getDB();
@@ -104,6 +106,95 @@ function sampleChunksForQuiz(string $pdfScope = 'all', ?string $topicFilter = nu
         $found = searchRelevantChunks($topicFilter, $pdfScope, $chunkCount);
         if (!empty($found)) {
             return $found;
+        }
+    }
+
+    // Rotasi TIU -> TKP -> TWK + anti-ulang halaman saat mode acak semua PDF
+    if ($pdfScope === 'all') {
+        $docs = $pdo->query("SELECT id, filename FROM pdf_documents ORDER BY id ASC")->fetchAll();
+        if (!empty($docs)) {
+            $stateFile = dirname(__DIR__) . '/uploads/quiz_rotation_state.json';
+            $state = ['next_cat' => 0, 'used_chunks' => []];
+            if (file_exists($stateFile)) {
+                $decoded = json_decode((string)@file_get_contents($stateFile), true);
+                if (is_array($decoded)) {
+                    $state = array_merge($state, $decoded);
+                }
+            }
+
+            // Kelompokkan dokumen ke TIU, TKP, TWK
+            $cats = ['TIU' => [], 'TKP' => [], 'TWK' => [], 'OTHER' => []];
+            foreach ($docs as $d) {
+                $fn = strtoupper($d['filename']);
+                if (strpos($fn, 'TIU') !== false) {
+                    $cats['TIU'][] = (int)$d['id'];
+                } elseif (strpos($fn, 'TKP') !== false) {
+                    $cats['TKP'][] = (int)$d['id'];
+                } elseif (strpos($fn, 'TWK') !== false) {
+                    $cats['TWK'][] = (int)$d['id'];
+                } else {
+                    $cats['OTHER'][] = (int)$d['id'];
+                }
+            }
+
+            $order = ['TIU', 'TKP', 'TWK'];
+            $availableOrder = array_values(array_filter($order, fn($k) => !empty($cats[$k])));
+            if (empty($availableOrder)) {
+                $availableOrder = ['OTHER'];
+            }
+
+            $catIdx = ((int)($state['next_cat'] ?? 0)) % count($availableOrder);
+            $chosenCat = $availableOrder[$catIdx];
+            $targetDocIds = $cats[$chosenCat];
+            $state['next_cat'] = ($catIdx + 1) % count($availableOrder);
+
+            $docId = $targetDocIds[array_rand($targetDocIds)];
+            $usedIds = array_map('intval', $state['used_chunks'][$docId] ?? []);
+
+            $excludeSql = '';
+            if (!empty($usedIds)) {
+                $excludeSql = ' AND c.id NOT IN (' . implode(',', $usedIds) . ') ';
+            }
+
+            $sqlRot = "
+                SELECT c.id, c.document_id, d.filename, d.title, c.page_number, c.content
+                FROM pdf_chunks c
+                INNER JOIN pdf_documents d ON d.id = c.document_id
+                WHERE c.document_id = :doc_id AND c.word_count >= 30 {$excludeSql}
+                ORDER BY RAND()
+                LIMIT :lim
+            ";
+            $stmtRot = $pdo->prepare($sqlRot);
+            $stmtRot->bindValue(':doc_id', $docId, PDO::PARAM_INT);
+            $stmtRot->bindValue(':lim', $chunkCount, PDO::PARAM_INT);
+            $stmtRot->execute();
+            $rows = $stmtRot->fetchAll();
+
+            // Jika semua halaman di dokumen ini sudah terpakai, reset siklus untuk dokumen ini
+            if (empty($rows)) {
+                $state['used_chunks'][$docId] = [];
+                $stmtReset = $pdo->prepare("
+                    SELECT c.id, c.document_id, d.filename, d.title, c.page_number, c.content
+                    FROM pdf_chunks c
+                    INNER JOIN pdf_documents d ON d.id = c.document_id
+                    WHERE c.document_id = :doc_id AND c.word_count >= 30
+                    ORDER BY RAND()
+                    LIMIT :lim
+                ");
+                $stmtReset->bindValue(':doc_id', $docId, PDO::PARAM_INT);
+                $stmtReset->bindValue(':lim', $chunkCount, PDO::PARAM_INT);
+                $stmtReset->execute();
+                $rows = $stmtReset->fetchAll();
+            }
+
+            if (!empty($rows)) {
+                foreach ($rows as $r) {
+                    $state['used_chunks'][$docId][] = (int)$r['id'];
+                }
+                $state['used_chunks'][$docId] = array_values(array_unique($state['used_chunks'][$docId]));
+                @file_put_contents($stateFile, json_encode($state));
+                return $rows;
+            }
         }
     }
 
