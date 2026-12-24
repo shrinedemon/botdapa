@@ -338,6 +338,10 @@ async function loadStatus() {
                 botPdfScope.insertAdjacentHTML('beforeend', opt);
                 const learnScope = document.getElementById('learnDocSelect');
                 if (learnScope) learnScope.insertAdjacentHTML('beforeend', opt);
+                if (doc.filename.toLowerCase().includes('catatan_bedah') || doc.filename.toLowerCase().includes('kode')) {
+                    const skScope = document.getElementById('skripsiPdfScope');
+                    if (skScope) skScope.innerHTML = `<option value="${doc.id}">${escapeHtml(doc.filename)} (${doc.total_pages} hal)</option>`;
+                }
                 return `
                     <div class="doc-item">
                         <span>📄 ${escapeHtml(doc.filename)}</span>
@@ -468,6 +472,8 @@ function bindEvents() {
 
     // Bot Chat Form
     document.getElementById('chatForm').addEventListener('submit', sendBotMessage);
+    const skForm = document.getElementById('skripsiChatForm');
+    if (skForm) skForm.addEventListener('submit', sendSkripsiMessage);
 }
 
 function showQuizView(viewId) {
@@ -774,6 +780,60 @@ async function finishQuiz() {
 }
 
 // ---------------- BOT TANYA JAWAB ----------------
+async function sendSkripsiMessage(e) {
+    e.preventDefault();
+    const input = document.getElementById('skripsiChatInput');
+    const sendBtn = document.getElementById('skripsiChatSendBtn');
+    const box = document.getElementById('skripsiMessages');
+    const question = input.value.trim();
+    if (!question) return;
+
+    sfx.click();
+    input.value = '';
+    input.disabled = true;
+    sendBtn.disabled = true;
+
+    box.insertAdjacentHTML('beforeend', `<div class="msg user"><div class="msg-bubble">${escapeHtml(question)}</div></div>`);
+    const typingId = 'sk-typing-' + Date.now();
+    box.insertAdjacentHTML('beforeend', `<div class="msg bot" id="${typingId}"><div class="msg-bubble muted">Mencari di Catatan Bedah Daftar Kode...</div></div>`);
+    box.scrollTop = box.scrollHeight;
+
+    try {
+        const res = await fetch('api/chat.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                question,
+                pdf_scope: document.getElementById('skripsiPdfScope').value
+            })
+        });
+        const data = await res.json();
+        document.getElementById(typingId)?.remove();
+
+        if (!data.success) throw new Error(data.error || 'Gagal memproses pertanyaan.');
+
+        let sourcesHtml = '';
+        if (data.sources && data.sources.length > 0) {
+            sourcesHtml = `<div class="msg-sources"><strong>Sumber PDF:</strong> ${
+                data.sources.map(s => `<span class="source-chip">📄 ${escapeHtml(s.filename)} (Hal. ${s.page})</span>`).join(' ')
+            }</div>`;
+        }
+        box.insertAdjacentHTML('beforeend', `
+            <div class="msg bot">
+                <div class="msg-bubble">${formatSimpleMarkdown(data.answer)}${sourcesHtml}</div>
+            </div>
+        `);
+    } catch (err) {
+        document.getElementById(typingId)?.remove();
+        box.insertAdjacentHTML('beforeend', `<div class="msg bot"><div class="msg-bubble" style="color:var(--red);">❌ ${escapeHtml(err.message)}</div></div>`);
+    } finally {
+        input.disabled = false;
+        sendBtn.disabled = false;
+        input.focus();
+        box.scrollTop = box.scrollHeight;
+    }
+}
+
 async function sendBotMessage(e) {
     e.preventDefault();
     const input = document.getElementById('chatInput');

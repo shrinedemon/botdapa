@@ -1221,7 +1221,7 @@ input {
         bottom: max(8px, env(safe-area-inset-bottom));
         z-index: 950;
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(4, 1fr);
         gap: 4px;
         padding: 6px;
         background: rgba(15, 20, 36, 0.94);

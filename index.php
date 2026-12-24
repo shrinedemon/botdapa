@@ -1,4 +1,10 @@
 <?php
+session_start();
+if (empty($_SESSION['logged_in'])) {
+    header('Location: login.php');
+    exit;
+}
+
 // Deteksi otomatis URL IP Wi-Fi/LAN lokal agar mudah dibuka langsung dari HP
 $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
 $host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
@@ -53,6 +59,7 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                 <button class="mode-btn active" data-tab="quiz" id="tabQuizBtn"><span class="nav-ico">🎮</span><span class="nav-txt">Mode Kuis</span></button>
                 <button class="mode-btn" data-tab="bot" id="tabBotBtn"><span class="nav-ico">🤖</span><span class="nav-txt">Bot PDF</span></button>
                 <button class="mode-btn" data-tab="learn" id="tabLearnBtn"><span class="nav-ico">🎓</span><span class="nav-txt">Mode /learn</span></button>
+                <button class="mode-btn" data-tab="skripsi" id="tabSkripsiBtn"><span class="nav-ico">📚</span><span class="nav-txt">Skripsi</span></button>
             </nav>
 
             <div class="topbar-actions">
@@ -66,6 +73,7 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                 <button id="djPlayingBadge" class="icon-pill" title="Putar / Hentikan Lagu DJ Streak">🎧 Tes DJ</button>
                 <button id="soundToggleBtn" class="icon-pill" title="Suara Efek Game">🔊 SFX ON</button>
                 <div id="dbStatusBadge" class="status-pill loading">Memeriksa DB...</div>
+                <a href="login.php?logout=1" class="icon-pill" style="text-decoration:none;" title="Keluar">🚪 Keluar</a>
             </div>
         </header>
 
@@ -401,6 +409,34 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                     <ul id="learnCoveredSubtopics"></ul>
                 </div>
                 <button type="button" id="learnNewTopicBtn" class="btn-primary">🚀 Belajar Topik Baru</button>
+            </section>
+        </main>
+
+        <!-- ==================== TAB 4: SKRIPSI ==================== -->
+        <main id="skripsiTab" class="tab-panel">
+            <section class="card chat-shell">
+                <div class="chat-header">
+                    <div>
+                        <h2>📚 Skripsi — Catatan Bedah Daftar Kode</h2>
+                        <p class="muted small">Tanya jawab khusus dokumen Skripsi (<code>Catatan_Bedah_Daftar_Kode_4.1-4.56.pdf</code>) lengkap dengan sitasi halaman.</p>
+                    </div>
+                    <select id="skripsiPdfScope" class="compact-select">
+                        <option value="all">Catatan Bedah Daftar Kode</option>
+                    </select>
+                </div>
+
+                <div id="skripsiMessages" class="chat-messages">
+                    <div class="msg bot">
+                        <div class="msg-bubble">
+                            Halo! Saya siap membantu membahas isi <strong>Catatan Bedah Daftar Kode (4.1–4.56)</strong> untuk Skripsi Anda. Silakan ketik pertanyaan di bawah.
+                        </div>
+                    </div>
+                </div>
+
+                <form id="skripsiChatForm" class="chat-input-bar">
+                    <input type="text" id="skripsiChatInput" placeholder="Tanyakan isi Catatan Bedah Daftar Kode..." autocomplete="off" required>
+                    <button type="submit" id="skripsiChatSendBtn" class="btn-primary">Kirim ➤</button>
+                </form>
             </section>
         </main>
     </div>
