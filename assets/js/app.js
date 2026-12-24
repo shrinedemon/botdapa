@@ -383,6 +383,8 @@ function bindEvents() {
             document.getElementById('botTab').classList.toggle('active', tab === 'bot');
             const learnTab = document.getElementById('learnTab');
             if (learnTab) learnTab.classList.toggle('active', tab === 'learn');
+            const skripsiTab = document.getElementById('skripsiTab');
+            if (skripsiTab) skripsiTab.classList.toggle('active', tab === 'skripsi');
         });
     });
 
