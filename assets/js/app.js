@@ -480,6 +480,8 @@ function bindEvents() {
             e.preventDefault();
             const skScope = document.getElementById('skripsiPdfScope').value;
             const skTopic = document.getElementById('skripsiTopicFilter').value.trim();
+            const skFocus = document.getElementById('skripsiFocusMode')?.value || 'all';
+            state.focusMode = skFocus;
             document.getElementById('pdfScope').value = skScope;
             document.getElementById('topicFilter').value = skTopic;
             document.getElementById('tabQuizBtn').click();
@@ -504,7 +506,8 @@ async function startQuiz(e) {
         num_questions: state.selectedCount,
         pdf_scope: document.getElementById('pdfScope').value,
         topic_filter: document.getElementById('topicFilter').value.trim(),
-        difficulty: state.difficulty
+        difficulty: state.difficulty,
+        focus_mode: state.focusMode || 'all'
     };
 
     showQuizView('loadingView');

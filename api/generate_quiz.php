@@ -13,6 +13,7 @@ $numQuest    = (int)($input['num_questions'] ?? 5);
 $pdfScope    = trim($input['pdf_scope'] ?? 'all');
 $topicFilter = trim($input['topic_filter'] ?? '');
 $difficulty  = ($input['difficulty'] ?? 'normal') === 'hard' ? 'hard' : 'normal';
+$focusMode   = trim($input['focus_mode'] ?? 'all');
 
 if ($playerName === '') {
     $playerName = 'Pemain';
@@ -35,13 +36,16 @@ $contextText = formatChunksForPrompt($chunks, 2000);
 $diffInstruction = $difficulty === 'hard'
     ? 'Buat pertanyaan tingkat SULIT (analitis, detail spesifik, pengecoh pilihan ganda sangat mirip dan menantang).'
     : 'Buat pertanyaan tingkat NORMAL (pemahaman konsep utama, jelas, dan informatif).';
+$focusInstruction = ($focusMode === 'syntax')
+    ? "\nFOKUS KHUSUS SINTAKS: Buat pertanyaan yang HANYA menanyakan tentang sintaks kode, fungsi, variabel, parameter, query, atau cara kerja potongan kode yang ada di dalam dokumen."
+    : '';
 
 $prompt = <<<PROMPT
 Kamu adalah pembuat soal kuis game edukatif profesional berbasis dokumen PDF.
 Buat TEPAT {$numQuest} soal pilihan ganda (A, B, C, D, E) yang 100% bersumber dari teks PDF di bawah ini.
 
 Aturan wajib:
-1. {$diffInstruction}
+1. {$diffInstruction}{$focusInstruction}
 2. Gunakan Bahasa Indonesia yang baik dan enak dibaca.
 3. SOAL HARUS LENGKAP & MANDIRI (SELF-CONTAINED):
    - Jika di PDF sudah terdapat soal latihan lengkap (beserta premis/syarat/angka/kasus), ambil atau adaptasi langsung soal tersebut secara utuh.

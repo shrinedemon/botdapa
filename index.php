@@ -430,9 +430,16 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                             </select>
                         </div>
                         <div class="form-group">
-                            <label for="skripsiTopicFilter">Filter Kode / Bab (Opsional)</label>
-                            <input type="text" id="skripsiTopicFilter" placeholder="Misal: 4.12 atau kosongkan untuk acak...">
+                            <label for="skripsiFocusMode">Fokus Soal</label>
+                            <select id="skripsiFocusMode">
+                                <option value="all">Semuanya (Teori + Sintaks)</option>
+                                <option value="syntax">Khusus Sintaks / Kode Saja</option>
+                            </select>
                         </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="skripsiTopicFilter">Filter Kode / Bab (Opsional)</label>
+                        <input type="text" id="skripsiTopicFilter" placeholder="Misal: 4.12 atau kosongkan untuk acak...">
                     </div>
 
                     <button type="submit" id="startSkripsiQuizBtn" class="btn-primary btn-glow">
