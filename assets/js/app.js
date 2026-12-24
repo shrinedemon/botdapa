@@ -457,6 +457,9 @@ function bindEvents() {
     document.getElementById('playAgainBtn').addEventListener('click', () => {
         sfx.click();
         showQuizView('lobbyView');
+        if (state.activeQuizSource === 'skripsi') {
+            document.getElementById('tabSkripsiBtn').click();
+        }
         loadStatus();
     });
 
@@ -480,14 +483,19 @@ function bindEvents() {
     if (skQuizForm) {
         skQuizForm.addEventListener('submit', (e) => {
             e.preventDefault();
-            const skScope = document.getElementById('skripsiPdfScope').value;
-            const skTopic = document.getElementById('skripsiTopicFilter').value.trim();
-            const skFocus = document.getElementById('skripsiFocusMode')?.value || 'all';
-            state.focusMode = skFocus;
-            document.getElementById('pdfScope').value = skScope;
-            document.getElementById('topicFilter').value = skTopic;
-            document.getElementById('tabQuizBtn').click();
-            startQuiz();
+            state.activeQuizSource = 'skripsi';
+            state.skripsiScope = document.getElementById('skripsiPdfScope').value;
+            state.skripsiTopic = document.getElementById('skripsiTopicFilter').value.trim();
+            state.focusMode = document.getElementById('skripsiFocusMode')?.value || 'all';
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('tabSkripsiBtn').classList.add('active');
+            document.getElementById('quizTab').classList.add('active');
+            document.getElementById('botTab').classList.remove('active');
+            const learnTab = document.getElementById('learnTab');
+            if (learnTab) learnTab.classList.remove('active');
+            const skripsiTab = document.getElementById('skripsiTab');
+            if (skripsiTab) skripsiTab.classList.remove('active');
+            startQuiz(null, true);
         });
     }
 }
@@ -499,17 +507,22 @@ function showQuizView(viewId) {
 }
 
 // ---------------- GAME LOOP: START QUIZ ----------------
-async function startQuiz(e) {
-    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+async function startQuiz(e, fromSkripsi = false) {
+    if (e && typeof e.preventDefault === 'function') {
+        e.preventDefault();
+        state.activeQuizSource = 'skd';
+        state.focusMode = 'all';
+    }
     sfx.click();
 
+    const isSkripsi = fromSkripsi || state.activeQuizSource === 'skripsi';
     const payload = {
-        player_name: document.getElementById('playerName').value.trim() || 'Challenger',
+        player_name: document.getElementById('playerName').value.trim() || 'Angel',
         num_questions: state.selectedCount,
-        pdf_scope: document.getElementById('pdfScope').value,
-        topic_filter: document.getElementById('topicFilter').value.trim(),
+        pdf_scope: isSkripsi ? (state.skripsiScope || 'all') : document.getElementById('pdfScope').value,
+        topic_filter: isSkripsi ? (state.skripsiTopic || '') : document.getElementById('topicFilter').value.trim(),
         difficulty: state.difficulty,
-        focus_mode: state.focusMode || 'all'
+        focus_mode: isSkripsi ? (state.focusMode || 'all') : 'all'
     };
 
     showQuizView('loadingView');
