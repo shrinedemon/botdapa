@@ -412,30 +412,32 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
             </section>
         </main>
 
-        <!-- ==================== TAB 4: SKRIPSI ==================== -->
+        <!-- ==================== TAB 4: SKRIPSI (MODE KUIS) ==================== -->
         <main id="skripsiTab" class="tab-panel">
-            <section class="card chat-shell">
-                <div class="chat-header">
-                    <div>
-                        <h2>📚 Skripsi — Catatan Bedah Daftar Kode</h2>
-                        <p class="muted small">Tanya jawab khusus dokumen Skripsi (<code>Catatan_Bedah_Daftar_Kode_4.1-4.56.pdf</code>) lengkap dengan sitasi halaman.</p>
-                    </div>
-                    <select id="skripsiPdfScope" class="compact-select">
-                        <option value="all">Catatan Bedah Daftar Kode</option>
-                    </select>
-                </div>
+            <section class="card hero-card" style="max-width:680px; margin:0 auto;">
+                <div class="card-badge">KUIS SKRIPSI</div>
+                <h2>📚 Catatan Bedah Daftar Kode (4.1–4.56)</h2>
+                <p class="muted">
+                    Latihan kuis khusus materi Skripsi <strong>Catatan Bedah Daftar Kode</strong>, terpisah dari latihan SKD.
+                </p>
 
-                <div id="skripsiMessages" class="chat-messages">
-                    <div class="msg bot">
-                        <div class="msg-bubble">
-                            Halo! Saya siap membantu membahas isi <strong>Catatan Bedah Daftar Kode (4.1–4.56)</strong> untuk Skripsi Anda. Silakan ketik pertanyaan di bawah.
+                <form id="skripsiQuizForm" class="setup-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="skripsiPdfScope">Dokumen Skripsi</label>
+                            <select id="skripsiPdfScope">
+                                <option value="all">Catatan_Bedah_Daftar_Kode_4.1-4.56.pdf</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="skripsiTopicFilter">Filter Kode / Bab (Opsional)</label>
+                            <input type="text" id="skripsiTopicFilter" placeholder="Misal: 4.12 atau kosongkan untuk acak...">
                         </div>
                     </div>
-                </div>
 
-                <form id="skripsiChatForm" class="chat-input-bar">
-                    <input type="text" id="skripsiChatInput" placeholder="Tanyakan isi Catatan Bedah Daftar Kode..." autocomplete="off" required>
-                    <button type="submit" id="skripsiChatSendBtn" class="btn-primary">Kirim ➤</button>
+                    <button type="submit" id="startSkripsiQuizBtn" class="btn-primary btn-glow">
+                        🐉 MULAI KUIS SKRIPSI
+                    </button>
                 </form>
             </section>
         </main>

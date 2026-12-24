@@ -470,10 +470,20 @@ function bindEvents() {
         }
     });
 
-    // Bot Chat Form
+    // Bot Chat Form & Skripsi Quiz Form
     document.getElementById('chatForm').addEventListener('submit', sendBotMessage);
-    const skForm = document.getElementById('skripsiChatForm');
-    if (skForm) skForm.addEventListener('submit', sendSkripsiMessage);
+    const skQuizForm = document.getElementById('skripsiQuizForm');
+    if (skQuizForm) {
+        skQuizForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const skScope = document.getElementById('skripsiPdfScope').value;
+            const skTopic = document.getElementById('skripsiTopicFilter').value.trim();
+            document.getElementById('pdfScope').value = skScope;
+            document.getElementById('topicFilter').value = skTopic;
+            document.getElementById('tabQuizBtn').click();
+            startQuiz();
+        });
+    }
 }
 
 function showQuizView(viewId) {
