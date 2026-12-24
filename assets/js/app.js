@@ -334,14 +334,16 @@ async function loadStatus() {
         } else {
             docList.innerHTML = data.documents.map(doc => {
                 const opt = `<option value="${doc.id}">${escapeHtml(doc.filename)} (${doc.total_pages} hal)</option>`;
-                pdfScope.insertAdjacentHTML('beforeend', opt);
+                const isSkripsi = doc.filename.toLowerCase().includes('catatan_bedah') || doc.filename.toLowerCase().includes('kode');
+                if (isSkripsi) {
+                    const skScope = document.getElementById('skripsiPdfScope');
+                    if (skScope) skScope.innerHTML = `<option value="${doc.id}">${escapeHtml(doc.filename)} (${doc.total_pages} hal)</option>`;
+                } else {
+                    pdfScope.insertAdjacentHTML('beforeend', opt);
+                }
                 botPdfScope.insertAdjacentHTML('beforeend', opt);
                 const learnScope = document.getElementById('learnDocSelect');
                 if (learnScope) learnScope.insertAdjacentHTML('beforeend', opt);
-                if (doc.filename.toLowerCase().includes('catatan_bedah') || doc.filename.toLowerCase().includes('kode')) {
-                    const skScope = document.getElementById('skripsiPdfScope');
-                    if (skScope) skScope.innerHTML = `<option value="${doc.id}">${escapeHtml(doc.filename)} (${doc.total_pages} hal)</option>`;
-                }
                 return `
                     <div class="doc-item">
                         <span>📄 ${escapeHtml(doc.filename)}</span>

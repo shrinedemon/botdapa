@@ -56,7 +56,7 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
             </div>
 
             <nav class="mode-switch" aria-label="Pilih Mode Belajar">
-                <button class="mode-btn active" data-tab="quiz" id="tabQuizBtn"><span class="nav-ico">🎮</span><span class="nav-txt">Mode Kuis</span></button>
+                <button class="mode-btn active" data-tab="quiz" id="tabQuizBtn"><span class="nav-ico">🎮</span><span class="nav-txt">SKD</span></button>
                 <button class="mode-btn" data-tab="bot" id="tabBotBtn"><span class="nav-ico">🤖</span><span class="nav-txt">Bot PDF</span></button>
                 <button class="mode-btn" data-tab="learn" id="tabLearnBtn"><span class="nav-ico">🎓</span><span class="nav-txt">Mode /learn</span></button>
                 <button class="mode-btn" data-tab="skripsi" id="tabSkripsiBtn"><span class="nav-ico">📚</span><span class="nav-txt">Skripsi</span></button>
