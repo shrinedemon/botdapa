@@ -543,10 +543,12 @@ async function startQuiz(e, fromSkripsi = false, keepStreak = false) {
     sfx.click();
 
     const isSkripsi = fromSkripsi || state.activeQuizSource === 'skripsi';
-    const rawName = document.getElementById('playerName').value.trim();
-    const rawScope = isSkripsi ? (state.skripsiScope || 'all') : document.getElementById('pdfScope').value;
+    const rawName = keepStreak ? (state.activePlayerName || '') : document.getElementById('playerName').value.trim();
+    const rawScope = isSkripsi
+        ? (state.skripsiScope || 'all')
+        : (keepStreak ? (state.activeScope || document.getElementById('pdfScope').value) : document.getElementById('pdfScope').value);
 
-    if (!isSkripsi && !rawScope) {
+    if (!isSkripsi && !keepStreak && !rawScope) {
         alert('⚠️ Pilih Materi terlebih dahulu (TWK / TIU / TKP / Semuanya)!');
         document.getElementById('pdfScope').focus();
         return;
@@ -554,9 +556,15 @@ async function startQuiz(e, fromSkripsi = false, keepStreak = false) {
 
     const randomNames = ['Pejuang', 'Garuda', 'Rajawali', 'Srikandi', 'Satria', 'Bintang'];
     const autoName = `${randomNames[Math.floor(Math.random() * randomNames.length)]}-${Math.floor(100 + Math.random() * 900)}`;
+    const finalName = (rawName && rawName !== '-') ? rawName : autoName;
+
+    if (!keepStreak) {
+        state.activePlayerName = finalName;
+        state.activeScope = rawScope;
+    }
 
     const payload = {
-        player_name: (rawName && rawName !== '-') ? rawName : autoName,
+        player_name: finalName,
         num_questions: state.selectedCount,
         pdf_scope: rawScope,
         topic_filter: isSkripsi ? (state.skripsiTopic || '') : document.getElementById('topicFilter').value.trim(),
