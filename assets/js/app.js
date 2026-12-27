@@ -361,10 +361,17 @@ async function loadStatus() {
                 const sec = Math.max(0, parseInt(row.duration_sec || 0, 10));
                 const mm = String(Math.floor(sec / 60)).padStart(2, '0');
                 const ss = String(sec % 60).padStart(2, '0');
+                const sf = (row.source_file || '').toUpperCase();
+                let cat = 'Semua';
+                if (sf.includes('TIU')) cat = 'TIU';
+                else if (sf.includes('TKP')) cat = 'TKP';
+                else if (sf.includes('TWK')) cat = 'TWK';
+                else if (sf.includes('CATATAN_BEDAH') || sf.includes('KODE')) cat = 'Skripsi';
                 return `
                 <div class="lb-item">
                     <span>
                         <strong>#${idx + 1}</strong> ${escapeHtml(row.player_name)}
+                        <span class="source-chip" style="margin-left:4px; padding:1px 6px; font-size:0.72rem;">${cat}</span>
                         <span class="muted">(${row.correct_count}/${row.total_questions})</span>
                         <span class="muted" style="margin-left:6px;">🔥 ${row.max_streak || 0}</span>
                         <span class="muted" style="margin-left:6px;">⏱️ ${mm}:${ss}</span>
@@ -554,8 +561,29 @@ async function startQuiz(e, fromSkripsi = false, keepStreak = false) {
         return;
     }
 
-    const randomNames = ['Pejuang', 'Garuda', 'Rajawali', 'Srikandi', 'Satria', 'Bintang'];
-    const autoName = `${randomNames[Math.floor(Math.random() * randomNames.length)]}-${Math.floor(100 + Math.random() * 900)}`;
+    const randomNames = [
+        'Pucuk Mangga', 'Pucuk Pisang', 'Pucuk Apel', 'Pucuk Jeruk', 'Pucuk Anggur',
+        'Pucuk Semangka', 'Pucuk Melon', 'Pucuk Pepaya', 'Pucuk Nanas', 'Pucuk Durian',
+        'Pucuk Rambutan', 'Pucuk Manggis', 'Pucuk Salak', 'Pucuk Duku', 'Pucuk Lengkeng',
+        'Pucuk Alpukat', 'Pucuk Jambu Biji', 'Pucuk Jambu Air', 'Pucuk Belimbing', 'Pucuk Kedondong',
+        'Pucuk Sirsak', 'Pucuk Srikaya', 'Pucuk Nangka', 'Pucuk Cempedak', 'Pucuk Sukun',
+        'Pucuk Sawo', 'Pucuk Markisa', 'Pucuk Delima', 'Pucuk Kelapa', 'Pucuk Kurma',
+        'Pucuk Tin', 'Pucuk Zaitun', 'Pucuk Stroberi', 'Pucuk Bluberi', 'Pucuk Rasberi',
+        'Pucuk Ceri', 'Pucuk Persik', 'Pucuk Pir', 'Pucuk Kiwi', 'Pucuk Plum',
+        'Pucuk Aprikot', 'Pucuk Lemon', 'Pucuk Jeruk Nipis', 'Pucuk Limau', 'Pucuk Buah Naga',
+        'Pucuk Leci', 'Pucuk Matoa', 'Pucuk Kesemek', 'Pucuk Bengkuang', 'Pucuk Ubi',
+        'Pucuk Singkong', 'Pucuk Labu', 'Pucuk Kangkung', 'Pucuk Bayam', 'Pucuk Sawi',
+        'Pucuk Pakis', 'Pucuk Kemangi', 'Pucuk Seledri', 'Pucuk Daun Bawang', 'Pucuk Kelor',
+        'Pucuk Katuk', 'Pucuk Genjer', 'Pucuk Selada', 'Pucuk Kol', 'Pucuk Brokoli',
+        'Pucuk Kembang Kol', 'Pucuk Wortel', 'Pucuk Kentang', 'Pucuk Tomat', 'Pucuk Cabai',
+        'Pucuk Terong', 'Pucuk Timun', 'Pucuk Pare', 'Pucuk Oyong', 'Pucuk Kacang Panjang',
+        'Pucuk Buncis', 'Pucuk Kedelai', 'Pucuk Jagung', 'Pucuk Padi', 'Pucuk Gandum',
+        'Pucuk Tebu', 'Pucuk Bambu', 'Pucuk Teh', 'Pucuk Kopi', 'Pucuk Kakao',
+        'Pucuk Cengkeh', 'Pucuk Pala', 'Pucuk Kayu Manis', 'Pucuk Jahe', 'Pucuk Kunyit',
+        'Pucuk Lengkuas', 'Pucuk Serai', 'Pucuk Pandan', 'Pucuk Sirih', 'Pucuk Lidah Buaya',
+        'Pucuk Kaktus', 'Pucuk Mawar', 'Pucuk Melati', 'Pucuk Anggrek', 'Pucuk Beringin'
+    ];
+    const autoName = randomNames[Math.floor(Math.random() * randomNames.length)];
     const finalName = (rawName && rawName !== '-') ? rawName : autoName;
 
     if (!keepStreak) {
@@ -574,7 +602,7 @@ async function startQuiz(e, fromSkripsi = false, keepStreak = false) {
 
     showQuizView('loadingView');
     document.getElementById('loadingSubtext').textContent =
-        `Menyiapkan ${payload.num_questions} soal dari database PDF & menyusun referensi halaman asli...`;
+        `🎲 Pemain: ${finalName} — Menyiapkan ${payload.num_questions} soal dari database PDF...`;
 
     try {
         const res = await fetch('api/generate_quiz.php', {
