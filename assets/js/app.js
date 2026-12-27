@@ -766,7 +766,9 @@ async function submitAnswer(questionId, selectedOption) {
         if (data.is_correct) {
             if (selectedBtn) selectedBtn.classList.add('correct');
             sfx.correct();
-            sfx.startDjLoop();
+            if (state.streak >= 10) {
+                sfx.startDjLoop();
+            }
         } else if (isPeek) {
             if (correctBtn) correctBtn.classList.add('correct');
             sfx.click();
