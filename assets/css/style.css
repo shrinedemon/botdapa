@@ -64,6 +64,12 @@
 .theme-dot:hover { transform: scale(1.15); }
 .theme-dot.active { border-color: #fff; box-shadow: 0 0 8px rgba(255,255,255,0.6); }
 
+.opt-btn.selected {
+    border-color: var(--accent) !important;
+    background: rgba(108, 140, 255, 0.22) !important;
+    box-shadow: 0 0 0 2px rgba(108, 140, 255, 0.35);
+}
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
@@ -1221,7 +1227,7 @@ input {
         bottom: max(8px, env(safe-area-inset-bottom));
         z-index: 950;
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(5, 1fr);
         gap: 4px;
         padding: 6px;
         background: rgba(15, 20, 36, 0.94);
@@ -1278,7 +1284,7 @@ input {
     /* Arena HUD: Clean 4-column top stats + full-width progress bar */
     .hud-bar {
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(5, 1fr);
         gap: 8px 6px;
         padding: 12px 14px;
         margin-bottom: 12px;

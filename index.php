@@ -1,10 +1,4 @@
 <?php
-session_start();
-if (empty($_SESSION['logged_in'])) {
-    header('Location: login.php');
-    exit;
-}
-
 // Deteksi otomatis URL IP Wi-Fi/LAN lokal agar mudah dibuka langsung dari HP
 $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
 $host   = $_SERVER['HTTP_HOST'] ?? 'localhost';
@@ -60,6 +54,7 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                 <button class="mode-btn" data-tab="bot" id="tabBotBtn"><span class="nav-ico">🤖</span><span class="nav-txt">Bot PDF</span></button>
                 <button class="mode-btn" data-tab="learn" id="tabLearnBtn"><span class="nav-ico">🎓</span><span class="nav-txt">Mode /learn</span></button>
                 <button class="mode-btn" data-tab="skripsi" id="tabSkripsiBtn"><span class="nav-ico">📚</span><span class="nav-txt">Skripsi</span></button>
+                <button class="mode-btn" data-tab="leaderboard" id="tabLeaderboardBtn"><span class="nav-ico">🏆</span><span class="nav-txt">Leaderboard</span></button>
             </nav>
 
             <div class="topbar-actions">
@@ -73,7 +68,6 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                 <button id="djPlayingBadge" class="icon-pill" title="Putar / Hentikan Lagu DJ Streak">🎧 Tes DJ</button>
                 <button id="soundToggleBtn" class="icon-pill" title="Suara Efek Game">🔊 SFX ON</button>
                 <div id="dbStatusBadge" class="status-pill loading">Memeriksa DB...</div>
-                <a href="login.php?logout=1" class="icon-pill" style="text-decoration:none;" title="Keluar">🚪 Keluar</a>
             </div>
         </header>
 
@@ -96,12 +90,13 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                         <div class="form-row">
                             <div class="form-group">
                                 <label for="playerName">Nama Pemain</label>
-                                <input type="text" id="playerName" placeholder="Masukkan namamu..." value="Angel" maxlength="40" required>
+                                <input type="text" id="playerName" placeholder="Masukkan namamu..." value="-" maxlength="40" required>
                             </div>
                             <div class="form-group">
-                                <label for="pdfScope">Sumber PDF</label>
-                                <select id="pdfScope">
-                                    <option value="all">Penulis bang hansu terpercaya</option>
+                                <label for="pdfScope">Pilih Materi</label>
+                                <select id="pdfScope" required>
+                                    <option value="">-- Pilih Materi (TWK / TIU / TKP / Semuanya) --</option>
+                                    <option value="all">Semuanya (TWK + TIU + TKP)</option>
                                 </select>
                             </div>
                         </div>
@@ -136,13 +131,6 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                         <h3>📚 Dokumen Terindeks di MySQL</h3>
                         <div id="docList" class="doc-list">
                             <p class="muted small">Memuat daftar PDF...</p>
-                        </div>
-                    </div>
-
-                    <div class="card">
-                        <h3>🏆 Papan Skor Terakhir</h3>
-                        <div id="leaderboardList" class="leaderboard-list">
-                            <p class="muted small">Belum ada riwayat permainan.</p>
                         </div>
                     </div>
                 </div>
@@ -195,8 +183,9 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                     <div class="options-grid" id="optionsGrid">
                         <!-- Diisi JS -->
                     </div>
-                    <div style="margin-top:0.65rem; text-align:right;">
-                        <button type="button" id="peekAnswerBtn" class="btn-ghost-sm">👁️ Lihat Jawaban</button>
+                    <div style="margin-top:0.75rem; display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                        <button type="button" id="confirmAnswerBtn" class="btn-primary hidden">✅ Kirim Jawaban</button>
+                        <button type="button" id="peekAnswerBtn" class="btn-ghost-sm" style="margin-left:auto;">👁️ Lihat Jawaban</button>
                     </div>
 
                     <!-- FEEDBACK INSTAN SETELAH MENJAWAB -->
@@ -210,8 +199,9 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                             <div class="source-tag" id="feedbackSourceMeta">📄 Sumber PDF</div>
                             <blockquote id="feedbackQuote"></blockquote>
                         </div>
-                        <div class="feedback-actions">
-                            <button id="nextQuestionBtn" class="btn-primary">Soal Berikutnya →</button>
+                        <div class="feedback-actions" style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+                            <button id="nextQuestionBtn" class="btn-primary btn-glow">➡️ Lanjut (Soal Baru)</button>
+                            <button type="button" id="backFromFeedbackBtn" class="btn-ghost-sm">⬅️ Kembali</button>
                         </div>
                     </div>
                 </div>
@@ -446,6 +436,18 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                         🐉 MULAI KUIS SKRIPSI
                     </button>
                 </form>
+            </section>
+        </main>
+
+        <!-- ==================== TAB 5: LEADERBOARD ==================== -->
+        <main id="leaderboardTab" class="tab-panel">
+            <section class="card" style="max-width:680px; margin:0 auto;">
+                <div class="card-badge">KLASEMEN</div>
+                <h2>🏆 Papan Skor Terakhir</h2>
+                <p class="muted small" style="margin-bottom:14px;">Rekor skor pemain dari seluruh sesi latihan.</p>
+                <div id="leaderboardList" class="leaderboard-list">
+                    <p class="muted small">Belum ada riwayat permainan.</p>
+                </div>
             </section>
         </main>
     </div>

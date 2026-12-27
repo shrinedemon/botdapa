@@ -326,7 +326,7 @@ async function loadStatus() {
         }
 
         // Render daftar PDF & dropdown
-        pdfScope.innerHTML = '<option value="all">Penulis bang hansu terpercaya</option>';
+        pdfScope.innerHTML = '<option value="">-- Pilih Materi (TWK / TIU / TKP / Semuanya) --</option><option value="all">Semuanya (TWK + TIU + TKP)</option>';
         botPdfScope.innerHTML = '<option value="all">Cari di Semua PDF</option>';
 
         if (data.documents.length === 0) {
@@ -387,6 +387,9 @@ function bindEvents() {
             if (learnTab) learnTab.classList.toggle('active', tab === 'learn');
             const skripsiTab = document.getElementById('skripsiTab');
             if (skripsiTab) skripsiTab.classList.toggle('active', tab === 'skripsi');
+            const lbTab = document.getElementById('leaderboardTab');
+            if (lbTab) lbTab.classList.toggle('active', tab === 'leaderboard');
+            if (tab === 'leaderboard') loadStatus();
         });
     });
 
@@ -447,6 +450,20 @@ function bindEvents() {
             if (!state.answeredCurrent && q) {
                 peekQuizAnswer(q.id);
             }
+        });
+    }
+
+    // Kembali dari pembahasan
+    const backFbBtn = document.getElementById('backFromFeedbackBtn');
+    if (backFbBtn) {
+        backFbBtn.addEventListener('click', () => {
+            sfx.click();
+            stopTimer();
+            showQuizView('lobbyView');
+            if (state.activeQuizSource === 'skripsi') {
+                document.getElementById('tabSkripsiBtn').click();
+            }
+            loadStatus();
         });
     }
 
@@ -516,10 +533,26 @@ async function startQuiz(e, fromSkripsi = false) {
     sfx.click();
 
     const isSkripsi = fromSkripsi || state.activeQuizSource === 'skripsi';
+    const rawName = document.getElementById('playerName').value.trim();
+    const rawScope = isSkripsi ? (state.skripsiScope || 'all') : document.getElementById('pdfScope').value;
+
+    if (!isSkripsi) {
+        if (!rawName || rawName === '-') {
+            alert('⚠️ Nama Pemain wajib diisi terlebih dahulu (tidak boleh "-" atau kosong)!');
+            document.getElementById('playerName').focus();
+            return;
+        }
+        if (!rawScope) {
+            alert('⚠️ Pilih Materi terlebih dahulu (TWK / TIU / TKP / Semuanya)!');
+            document.getElementById('pdfScope').focus();
+            return;
+        }
+    }
+
     const payload = {
-        player_name: document.getElementById('playerName').value.trim() || 'Angel',
+        player_name: (rawName && rawName !== '-') ? rawName : 'Dafa',
         num_questions: state.selectedCount,
-        pdf_scope: isSkripsi ? (state.skripsiScope || 'all') : document.getElementById('pdfScope').value,
+        pdf_scope: rawScope,
         topic_filter: isSkripsi ? (state.skripsiTopic || '') : document.getElementById('topicFilter').value.trim(),
         difficulty: state.difficulty,
         focus_mode: isSkripsi ? (state.focusMode || 'all') : 'all'
@@ -607,6 +640,8 @@ function renderCurrentQuestion() {
     document.getElementById('qBadge').textContent = `SOAL #${q.question_number}`;
     document.getElementById('questionText').textContent = q.question_text;
 
+    const formattedQ = escapeHtml(q.question_text).replace(/\s*(\(\d+\))/g, '<br>$1');
+    document.getElementById('questionText').innerHTML = formattedQ;
     const optionsGrid = document.getElementById('optionsGrid');
     optionsGrid.innerHTML = ['A', 'B', 'C', 'D', 'E'].filter(letter => q.options && q.options[letter] !== undefined).map(letter => `
         <button type="button" class="opt-btn" data-opt="${letter}">
@@ -615,8 +650,31 @@ function renderCurrentQuestion() {
         </button>
     `).join('');
 
+    state.pendingOption = null;
+    const confirmBtn = document.getElementById('confirmAnswerBtn');
+    if (confirmBtn) {
+        confirmBtn.classList.add('hidden');
+        confirmBtn.disabled = false;
+        confirmBtn.onclick = () => {
+            if (state.pendingOption && !state.answeredCurrent) {
+                confirmBtn.classList.add('hidden');
+                submitAnswer(q.id, state.pendingOption);
+            }
+        };
+    }
+
     optionsGrid.querySelectorAll('.opt-btn').forEach(btn => {
-        btn.addEventListener('click', () => submitAnswer(q.id, btn.dataset.opt));
+        btn.addEventListener('click', () => {
+            if (state.answeredCurrent) return;
+            sfx.click();
+            optionsGrid.querySelectorAll('.opt-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            state.pendingOption = btn.dataset.opt;
+            if (confirmBtn) {
+                confirmBtn.textContent = `✅ Kirim Jawaban (${state.pendingOption})`;
+                confirmBtn.classList.remove('hidden');
+            }
+        });
     });
 
     const peekBtn = document.getElementById('peekAnswerBtn');
@@ -759,7 +817,13 @@ async function handleNextQuestion() {
         state.currentIndex++;
         renderCurrentQuestion();
     } else {
-        await finishQuiz();
+        // Simpan skor sesi ke leaderboard di background lalu langsung generate soal baru
+        fetch('api/finish_quiz.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ session_id: state.sessionId })
+        }).catch(() => {});
+        startQuiz();
     }
 }
 
