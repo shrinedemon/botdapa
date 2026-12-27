@@ -19,7 +19,16 @@ $leaderboard = $pdo->query("
            TIMESTAMPDIFF(SECOND, qs.started_at, qs.finished_at) AS duration_sec,
            COALESCE((SELECT qq.source_file FROM quiz_questions qq WHERE qq.session_id = qs.id LIMIT 1), '') AS source_file
     FROM quiz_sessions qs
+    INNER JOIN (
+        SELECT player_name, MAX(score) AS best_score
+        FROM quiz_sessions
+        WHERE status = 'finished'
+          AND finished_at >= DATE_SUB(NOW(), INTERVAL 1 HOUR)
+        GROUP BY player_name
+    ) best ON best.player_name = qs.player_name AND best.best_score = qs.score
     WHERE qs.status = 'finished'
+      AND qs.finished_at >= DATE_SUB(NOW(), INTERVAL 1 HOUR)
+    GROUP BY qs.player_name
     ORDER BY qs.score DESC, qs.max_streak DESC, qs.finished_at DESC
     LIMIT 20
 ")->fetchAll();
