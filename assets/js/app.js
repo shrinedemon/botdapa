@@ -802,9 +802,13 @@ async function submitAnswer(questionId, selectedOption) {
             : (isPeek
                 ? `👁️ Kunci Jawaban: ${data.correct_option}`
                 : `❌ Kurang Tepat — Jawaban Asli: ${data.correct_option}`);
-        document.getElementById('feedbackPoints').textContent = data.points_earned > 0
+        const sec = Math.max(0, state.elapsedSeconds || 0);
+        const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+        const ss = String(sec % 60).padStart(2, '0');
+        const xpText = data.points_earned > 0
             ? `+${data.points_earned} XP` + (data.combo_bonus > 0 ? ` (Combo +${data.combo_bonus})` : '')
             : '+0 XP';
+        document.getElementById('feedbackPoints').textContent = `${xpText} • ⏱️ ${mm}:${ss}`;
         document.getElementById('feedbackExplanation').textContent = data.explanation;
         document.getElementById('feedbackSourceMeta').textContent =
             `📄 Sumber Asli: ${data.source_file} — Halaman ${data.source_page}`;
