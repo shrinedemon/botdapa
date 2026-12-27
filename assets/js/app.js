@@ -469,7 +469,7 @@ function bindEvents() {
 
     // Lanjut (generate soal baru) & Kembali ke lobby
     document.getElementById('continueQuizBtn').addEventListener('click', () => {
-        startQuiz();
+        startQuiz(null, false, true);
     });
     document.getElementById('playAgainBtn').addEventListener('click', () => {
         sfx.click();
@@ -524,7 +524,7 @@ function showQuizView(viewId) {
 }
 
 // ---------------- GAME LOOP: START QUIZ ----------------
-async function startQuiz(e, fromSkripsi = false) {
+async function startQuiz(e, fromSkripsi = false, keepStreak = false) {
     if (e && typeof e.preventDefault === 'function') {
         e.preventDefault();
         state.activeQuizSource = 'skd';
@@ -587,8 +587,10 @@ async function startQuiz(e, fromSkripsi = false) {
         }
         state.questions = data.questions;
         state.currentIndex = 0;
-        state.score = 0;
-        state.streak = 0;
+        if (!keepStreak) {
+            state.score = 0;
+            state.streak = 0;
+        }
         state.elapsedSeconds = 0;
 
         startTimer();
@@ -825,7 +827,7 @@ async function handleNextQuestion() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ session_id: state.sessionId })
         }).catch(() => {});
-        startQuiz();
+        startQuiz(null, false, true);
     }
 }
 
