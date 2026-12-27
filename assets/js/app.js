@@ -798,7 +798,7 @@ async function submitAnswer(questionId, selectedOption) {
 
         const isLast = (state.currentIndex === state.questions.length - 1);
         document.getElementById('nextQuestionBtn').textContent = isLast
-            ? '🏁 Lihat Skor & Review Akhir'
+            ? '➡️ Lanjut (Soal Baru)'
             : 'Soal Berikutnya →';
     } catch (err) {
         alert('Error validasi jawaban: ' + err.message);
