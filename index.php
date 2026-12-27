@@ -89,8 +89,8 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                     <form id="quizSetupForm" class="setup-form">
                         <div class="form-row">
                             <div class="form-group">
-                                <label for="playerName">Nama Pemain</label>
-                                <input type="text" id="playerName" placeholder="Masukkan namamu..." value="-" maxlength="40" required>
+                                <label for="playerName">Nama Pemain (Opsional)</label>
+                                <input type="text" id="playerName" placeholder="Kosongkan untuk nama acak..." value="-" maxlength="40">
                             </div>
                             <div class="form-group">
                                 <label for="pdfScope">Pilih Materi</label>

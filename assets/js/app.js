@@ -546,21 +546,17 @@ async function startQuiz(e, fromSkripsi = false, keepStreak = false) {
     const rawName = document.getElementById('playerName').value.trim();
     const rawScope = isSkripsi ? (state.skripsiScope || 'all') : document.getElementById('pdfScope').value;
 
-    if (!isSkripsi) {
-        if (!rawName || rawName === '-') {
-            alert('⚠️ Nama Pemain wajib diisi terlebih dahulu (tidak boleh "-" atau kosong)!');
-            document.getElementById('playerName').focus();
-            return;
-        }
-        if (!rawScope) {
-            alert('⚠️ Pilih Materi terlebih dahulu (TWK / TIU / TKP / Semuanya)!');
-            document.getElementById('pdfScope').focus();
-            return;
-        }
+    if (!isSkripsi && !rawScope) {
+        alert('⚠️ Pilih Materi terlebih dahulu (TWK / TIU / TKP / Semuanya)!');
+        document.getElementById('pdfScope').focus();
+        return;
     }
 
+    const randomNames = ['Pejuang', 'Garuda', 'Rajawali', 'Srikandi', 'Satria', 'Bintang'];
+    const autoName = `${randomNames[Math.floor(Math.random() * randomNames.length)]}-${Math.floor(100 + Math.random() * 900)}`;
+
     const payload = {
-        player_name: (rawName && rawName !== '-') ? rawName : 'Dafa',
+        player_name: (rawName && rawName !== '-') ? rawName : autoName,
         num_questions: state.selectedCount,
         pdf_scope: rawScope,
         topic_filter: isSkripsi ? (state.skripsiTopic || '') : document.getElementById('topicFilter').value.trim(),
