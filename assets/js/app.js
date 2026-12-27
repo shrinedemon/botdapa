@@ -357,12 +357,22 @@ async function loadStatus() {
         if (data.leaderboard.length === 0) {
             lbList.innerHTML = '<p class="muted small">Belum ada skor tercatat. Jadilah yang pertama!</p>';
         } else {
-            lbList.innerHTML = data.leaderboard.map((row, idx) => `
+            lbList.innerHTML = data.leaderboard.map((row, idx) => {
+                const sec = Math.max(0, parseInt(row.duration_sec || 0, 10));
+                const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+                const ss = String(sec % 60).padStart(2, '0');
+                return `
                 <div class="lb-item">
-                    <span><strong>#${idx + 1}</strong> ${escapeHtml(row.player_name)} <span class="muted">(${row.correct_count}/${row.total_questions})</span></span>
+                    <span>
+                        <strong>#${idx + 1}</strong> ${escapeHtml(row.player_name)}
+                        <span class="muted">(${row.correct_count}/${row.total_questions})</span>
+                        <span class="muted" style="margin-left:6px;">🔥 ${row.max_streak || 0}</span>
+                        <span class="muted" style="margin-left:6px;">⏱️ ${mm}:${ss}</span>
+                    </span>
                     <span class="lb-score">${row.score} XP</span>
                 </div>
-            `).join('');
+            `;
+            }).join('');
         }
     } catch (err) {
         badge.textContent = 'DB Error';

@@ -15,11 +15,12 @@ foreach ($docs as $d) {
 }
 
 $leaderboard = $pdo->query("
-    SELECT player_name, total_questions, correct_count, score, max_streak, rank_grade, finished_at
+    SELECT player_name, total_questions, correct_count, score, max_streak, rank_grade, finished_at,
+           TIMESTAMPDIFF(SECOND, started_at, finished_at) AS duration_sec
     FROM quiz_sessions
     WHERE status = 'finished'
-    ORDER BY score DESC, finished_at DESC
-    LIMIT 8
+    ORDER BY score DESC, max_streak DESC, finished_at DESC
+    LIMIT 20
 ")->fetchAll();
 
 $apiKeyReady = (!empty(GEMINI_API_KEY) && GEMINI_API_KEY !== 'MASUKKAN_GEMINI_API_KEY_ANDA_DISINI');
