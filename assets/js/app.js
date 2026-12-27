@@ -600,6 +600,10 @@ async function startQuiz(e, fromSkripsi = false, keepStreak = false) {
         focus_mode: isSkripsi ? (state.focusMode || 'all') : 'all'
     };
 
+    const studyPlayerBadge = document.getElementById('quizStudyPlayerBadge');
+    if (studyPlayerBadge) {
+        studyPlayerBadge.textContent = `🎲 ${finalName}`;
+    }
     showQuizView('loadingView');
     document.getElementById('loadingSubtext').textContent =
         `🎲 Pemain: ${finalName} — Menyiapkan ${payload.num_questions} soal dari database PDF...`;
@@ -879,6 +883,10 @@ async function handleNextQuestion() {
 
 async function finishQuiz() {
     stopTimer();
+    const studyPlayerBadge = document.getElementById('quizStudyPlayerBadge');
+    if (studyPlayerBadge) {
+        studyPlayerBadge.textContent = `🎲 ${finalName}`;
+    }
     showQuizView('loadingView');
     document.getElementById('loadingSubtext').textContent = 'Menghitung skor akhir & merangkum jawaban asli dari 2 PDF...';
 

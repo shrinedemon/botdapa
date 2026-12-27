@@ -168,7 +168,10 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                 </div>
 
                 <div id="quizStudyNote" class="card quiz-study-note hidden" style="margin-bottom:1rem; border-left:4px solid #38bdf8; background:rgba(15,23,42,0.85);">
-                    <div style="font-size:0.8rem; font-weight:700; text-transform:uppercase; color:#38bdf8; margin-bottom:0.35rem;">📖 Materi Singkat (Sesuai PDF)</div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.35rem; flex-wrap:wrap;">
+                        <div style="font-size:0.8rem; font-weight:700; text-transform:uppercase; color:#38bdf8;">📖 Materi Singkat (Sesuai PDF)</div>
+                        <span id="quizStudyPlayerBadge" style="font-size:0.78rem; font-weight:600; color:#e2e8f0; background:rgba(56,189,248,0.16); padding:2px 10px; border-radius:999px;"></span>
+                    </div>
                     <p id="quizStudyNoteText" style="margin:0; color:#e2e8f0; line-height:1.6; font-size:0.95rem;"></p>
                 </div>
 
