@@ -52,9 +52,10 @@ Aturan wajib:
    - DILARANG KERAS mengarang atau menyingkat syarat soal dengan frasa menggantung seperti "dengan ketentuan tertentu", "berdasarkan ilustrasi di atas", "berdasarkan gambar/tabel berikut", atau "sesuai langkah pembahasan".
    - Semua premis, aturan posisi, angka, syarat logika, atau data kasus yang dibutuhkan untuk menjawab WAJIB ditulis lengkap di dalam teks "question" agar pembaca bisa menjawab tanpa melihat halaman PDF.
    - Jika suatu bagian PDF hanya berisi gambar/diagram yang teks syaratnya tidak terbaca lengkap di teks, JANGAN jadikan soal; pilih materi atau soal lain dari teks PDF yang informasinya lengkap.
-4. Setiap soal HARUS menyertakan kutipan kalimat asli singkat dari PDF (source_quote), nama file persis sesuai header SUMBER (source_file), dan nomor halaman persis sesuai header HALAMAN (source_page).
-5. Kunci jawaban (correct_option) hanya boleh huruf kapital: "A", "B", "C", "D", atau "E". Variasikan posisi kunci jawaban agar acak.
-6. Keluarkan HANYA JSON valid dengan struktur persis berikut:
+4. KHUSUS SOAL TKP (Tes Karakteristik Pribadi): jika soal berasal dari materi TKP, WAJIB awali teks "question" dengan keterangan aspek/bab-nya dalam tanda kurung siku, misalnya: "[Pelayanan Publik] ...", "[Jejaring Kerja] ...", "[Sosial Budaya] ...", "[TIK] ...", "[Profesionalisme] ...", atau "[Anti Radikalisme] ...".
+5. Setiap soal HARUS menyertakan kutipan kalimat asli singkat dari PDF (source_quote), nama file persis sesuai header SUMBER (source_file), dan nomor halaman persis sesuai header HALAMAN (source_page).
+6. Kunci jawaban (correct_option) hanya boleh huruf kapital: "A", "B", "C", "D", atau "E". Variasikan posisi kunci jawaban agar acak.
+7. Keluarkan HANYA JSON valid dengan struktur persis berikut:
 {
   "study_note": "Ringkasan materi singkat (2-4 kalimat) langsung dari teks PDF sesuai topik/bab yang dipilih sebagai pembelajaran sebelum menjawab soal.",
   "questions": [
