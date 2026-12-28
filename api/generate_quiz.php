@@ -46,7 +46,7 @@ Buat TEPAT {$numQuest} soal pilihan ganda (A, B, C, D, E) yang 100% bersumber da
 
 Aturan wajib:
 1. {$diffInstruction}{$focusInstruction}
-2. Gunakan Bahasa Indonesia yang baik dan enak dibaca.
+2. Gunakan Bahasa Indonesia yang baik dan enak dibaca. Jika soal memiliki poin bernomor (seperti 1), 2), 3) atau (1), (2), (3)), pisahkan setiap poin ke baris baru (\n) agar rapi dan mudah dibaca (kecuali "ayat (3)").
 3. SOAL HARUS LENGKAP & MANDIRI (SELF-CONTAINED):
    - Jika di PDF sudah terdapat soal latihan lengkap (beserta premis/syarat/angka/kasus), ambil atau adaptasi langsung soal tersebut secara utuh.
    - DILARANG KERAS mengarang atau menyingkat syarat soal dengan frasa menggantung seperti "dengan ketentuan tertentu", "berdasarkan ilustrasi di atas", "berdasarkan gambar/tabel berikut", atau "sesuai langkah pembahasan".

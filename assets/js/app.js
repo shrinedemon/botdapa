@@ -688,7 +688,10 @@ function renderCurrentQuestion() {
     document.getElementById('qBadge').textContent = `SOAL #${q.question_number}`;
     document.getElementById('questionText').textContent = q.question_text;
 
-    const formattedQ = escapeHtml(q.question_text).replace(/\s*(\(\d+\))/g, '<br>$1');
+    const formattedQ = escapeHtml(q.question_text)
+        .replace(/\r?\n/g, '<br>')
+        .replace(/\s+(\d+\))\s+/g, '<br>$1 ')
+        .replace(/(?<!ayat\s)(?<!pasal\s)\s*(\(\d+\))\s+/gi, '<br>$1 ');
     document.getElementById('questionText').innerHTML = formattedQ;
     const optionsGrid = document.getElementById('optionsGrid');
     optionsGrid.innerHTML = ['A', 'B', 'C', 'D', 'E'].filter(letter => q.options && q.options[letter] !== undefined).map(letter => `
