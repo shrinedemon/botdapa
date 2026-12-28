@@ -56,18 +56,23 @@ if ($q['user_option'] !== null) {
         'D' => $q['option_d'],
         'E' => $q['option_e'] ?? '',
     ];
+    $sp = (int)$q['source_page'];
+    $pembImg = (stripos((string)$q['source_file'], 'TIU') !== false && $sp >= 413 && $sp <= 544)
+        ? sprintf('uploads/pages/tiu_p-%03d.png', $sp + 1)
+        : '';
     jsonResponse([
-        'success'         => true,
-        'already_answered'=> true,
-        'is_correct'      => (bool)$q['is_correct'],
-        'correct_option'  => $q['correct_option'],
-        'correct_text'    => $optMap[$q['correct_option']] ?? '',
-        'points_earned'   => 0,
-        'new_streak'      => $currentStreak,
-        'explanation'     => $q['explanation'],
-        'source_quote'    => $q['source_quote'],
-        'source_file'     => $q['source_file'],
-        'source_page'     => (int)$q['source_page']
+        'success'              => true,
+        'already_answered'     => true,
+        'is_correct'           => (bool)$q['is_correct'],
+        'correct_option'       => $q['correct_option'],
+        'correct_text'         => $optMap[$q['correct_option']] ?? '',
+        'points_earned'        => 0,
+        'new_streak'           => $currentStreak,
+        'explanation'          => $q['explanation'],
+        'source_quote'         => $q['source_quote'],
+        'source_file'          => $q['source_file'],
+        'source_page'          => $sp,
+        'pembahasan_image_url' => $pembImg
     ]);
 }
 
@@ -112,16 +117,22 @@ $optMap = [
     'E' => $q['option_e'] ?? '',
 ];
 
+$sp = (int)$q['source_page'];
+$pembImg = (stripos((string)$q['source_file'], 'TIU') !== false && $sp >= 413 && $sp <= 544)
+    ? sprintf('uploads/pages/tiu_p-%03d.png', $sp + 1)
+    : '';
+
 jsonResponse([
-    'success'        => true,
-    'is_correct'     => $isCorrect,
-    'correct_option' => $q['correct_option'],
-    'correct_text'   => $optMap[$q['correct_option']] ?? '',
-    'points_earned'  => $pointsEarned,
-    'combo_bonus'    => $comboBonus,
-    'new_streak'     => $newStreak,
-    'explanation'    => $q['explanation'],
-    'source_quote'   => $q['source_quote'],
-    'source_file'    => $q['source_file'],
-    'source_page'    => (int)$q['source_page']
+    'success'              => true,
+    'is_correct'           => $isCorrect,
+    'correct_option'       => $q['correct_option'],
+    'correct_text'         => $optMap[$q['correct_option']] ?? '',
+    'points_earned'        => $pointsEarned,
+    'combo_bonus'          => $comboBonus,
+    'new_streak'           => $newStreak,
+    'explanation'          => $q['explanation'],
+    'source_quote'         => $q['source_quote'],
+    'source_file'          => $q['source_file'],
+    'source_page'          => $sp,
+    'pembahasan_image_url' => $pembImg
 ]);

@@ -3,7 +3,7 @@
  * Network-First untuk halaman/aset agar update selalu instan saat online,
  * dengan fallback cache saat offline + respons JSON ramah untuk endpoint API.
  */
-const CACHE_NAME = 'latihan-skd-pwa-v2';
+const CACHE_NAME = 'latihan-skd-pwa-v4';
 const PRECACHE_ASSETS = [
     './',
     './manifest.webmanifest',

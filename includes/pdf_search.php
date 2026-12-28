@@ -5,9 +5,11 @@ require_once __DIR__ . '/../config/database.php';
  * Cari potongan teks PDF yang paling relevan menggunakan MySQL FULLTEXT,
  * lalu fallback ke LIKE jika hasil kurang.
  */
-function searchRelevantChunks(string $query, string $pdfScope = 'all', int $limit = 6): array {
+function searchRelevantChunks(string $query, string $pdfScope = 'all', int $limit = 6, bool $excludeFigural = false): array {
     $pdo = getDB();
-    $query = trim($query);
+    // Bersihkan prefix tag UI seperti [TIU], [TKP], [TWK], [PDF] dan tanda |
+    $query = preg_replace('/^\[(TIU|TKP|TWK|PDF|SKRIPSI)\]\s*/iu', '', trim($query));
+    $query = trim(str_replace('|', ' ', $query));
     $results = [];
 
     $scopeSql = '';
@@ -15,6 +17,9 @@ function searchRelevantChunks(string $query, string $pdfScope = 'all', int $limi
     if ($pdfScope !== 'all' && ctype_digit($pdfScope)) {
         $scopeSql = ' AND c.document_id = :doc_id ';
         $scopeParams[':doc_id'] = (int)$pdfScope;
+    }
+    if ($excludeFigural) {
+        $scopeSql .= " AND NOT (UPPER(d.filename) LIKE '%TIU%' AND c.page_number >= 407) ";
     }
 
     // 1. Coba FULLTEXT SEARCH (sangat cepat untuk 600+ halaman)
@@ -103,7 +108,7 @@ function sampleChunksForQuiz(string $pdfScope = 'all', ?string $topicFilter = nu
     $topicFilter = trim((string)$topicFilter);
 
     if ($topicFilter !== '') {
-        $found = searchRelevantChunks($topicFilter, $pdfScope, $chunkCount);
+        $found = searchRelevantChunks($topicFilter, $pdfScope, $chunkCount, true);
         if (!empty($found)) {
             return $found;
         }
@@ -160,7 +165,9 @@ function sampleChunksForQuiz(string $pdfScope = 'all', ?string $topicFilter = nu
                 SELECT c.id, c.document_id, d.filename, d.title, c.page_number, c.content
                 FROM pdf_chunks c
                 INNER JOIN pdf_documents d ON d.id = c.document_id
-                WHERE c.document_id = :doc_id AND c.word_count >= 30 {$excludeSql}
+                WHERE c.document_id = :doc_id AND c.word_count >= 30
+                  AND NOT (UPPER(d.filename) LIKE '%TIU%' AND c.page_number >= 407)
+                  {$excludeSql}
                 ORDER BY RAND()
                 LIMIT :lim
             ";
@@ -178,6 +185,7 @@ function sampleChunksForQuiz(string $pdfScope = 'all', ?string $topicFilter = nu
                     FROM pdf_chunks c
                     INNER JOIN pdf_documents d ON d.id = c.document_id
                     WHERE c.document_id = :doc_id AND c.word_count >= 30
+                      AND NOT (UPPER(d.filename) LIKE '%TIU%' AND c.page_number >= 407)
                     ORDER BY RAND()
                     LIMIT :lim
                 ");
@@ -215,6 +223,7 @@ function sampleChunksForQuiz(string $pdfScope = 'all', ?string $topicFilter = nu
         FROM pdf_chunks c
         INNER JOIN pdf_documents d ON d.id = c.document_id
         WHERE c.word_count >= 30
+          AND NOT (UPPER(d.filename) LIKE '%TIU%' AND c.page_number >= 407)
         {$scopeSql}
         ORDER BY RAND()
         LIMIT :lim

@@ -21,7 +21,140 @@ if ($playerName === '') {
 $playerName = mb_substr($playerName, 0, 60);
 $numQuest   = max(1, min(10, $numQuest));
 
-// Ambil materi dari 2 PDF di SQL
+// Ambil materi dari PDF atau Bank Soal Figural bergambar (PNG)
+$figuralBankPath = dirname(__DIR__) . '/database/figural_bank.json';
+$cleanFilter = trim(preg_replace('/^\[(TIU|TKP|TWK|PDF)\]\s*/iu', '', $topicFilter));
+$isFiguralTopic = ($focusMode !== 'syntax') && (bool)preg_match(
+    '/\b(figural|F[123](?:\.|\s|\||$)|serial\s+figural|analogi\s+figural|penalaran\s+matriks|ketidaksamaan\s+figural)\b/iu',
+    $cleanFilter
+);
+
+// Jika user memilih TIU tanpa filter topik spesifik, berikan peluang ~28% keluar soal Figural bergambar asli
+if (!$isFiguralTopic && $cleanFilter === '' && $focusMode !== 'syntax' && ctype_digit($pdfScope)) {
+    $pdoCheck = getDB();
+    $stDoc = $pdoCheck->prepare("SELECT filename FROM pdf_documents WHERE id = ? LIMIT 1");
+    $stDoc->execute([(int)$pdfScope]);
+    $docFn = (string)($stDoc->fetchColumn() ?: '');
+    if (stripos($docFn, 'TIU') !== false && mt_rand(1, 100) <= 28) {
+        $isFiguralTopic = true;
+    }
+}
+
+if ($isFiguralTopic && file_exists($figuralBankPath)) {
+    $bankAll = json_decode((string)file_get_contents($figuralBankPath), true);
+    if (is_array($bankAll) && !empty($bankAll)) {
+        // Filter bank sesuai subbab/kode jika user memilih F1, F2, F3, atau kode spesifik
+        $filteredBank = $bankAll;
+        if (preg_match('/\b(F[123]\.T\d+\.Var\d+)\b/i', $cleanFilter, $mCode)) {
+            $targetCode = strtoupper($mCode[1]);
+            $filteredBank = array_values(array_filter($bankAll, fn($it) => strtoupper($it['code']) === $targetCode));
+        } elseif (preg_match('/\b(F[123]\.T\d+)\b/i', $cleanFilter, $mTipe)) {
+            $targetTipe = strtoupper($mTipe[1]) . '.';
+            $filteredBank = array_values(array_filter($bankAll, fn($it) => stripos($it['code'], $targetTipe) === 0));
+        } elseif (preg_match('/\bF1\b|serial\s+figural/iu', $cleanFilter)) {
+            $filteredBank = array_values(array_filter($bankAll, fn($it) => stripos($it['code'], 'F1.') === 0));
+        } elseif (preg_match('/\bF2\b|analogi\s+figural/iu', $cleanFilter)) {
+            $filteredBank = array_values(array_filter($bankAll, fn($it) => stripos($it['code'], 'F2.') === 0));
+        } elseif (preg_match('/\bF3\b|penalaran\s+matriks|ketidaksamaan\s+figural/iu', $cleanFilter)) {
+            $filteredBank = array_values(array_filter($bankAll, fn($it) => stripos($it['code'], 'F3.') === 0));
+        }
+        if (empty($filteredBank)) {
+            $filteredBank = $bankAll;
+        }
+
+        // Lacak soal Figural yang sudah keluar agar tidak berulang sampai seluruh soal habis
+        $stateFile = dirname(__DIR__) . '/uploads/quiz_rotation_state.json';
+        $rotState = ['used_figural' => []];
+        if (file_exists($stateFile)) {
+            $dec = json_decode((string)@file_get_contents($stateFile), true);
+            if (is_array($dec)) {
+                $rotState = array_merge($rotState, $dec);
+            }
+        }
+        $usedCodes = is_array($rotState['used_figural'] ?? null) ? $rotState['used_figural'] : [];
+        $candidates = array_values(array_filter($filteredBank, fn($it) => !in_array($it['code'], $usedCodes, true)));
+        if (empty($candidates)) {
+            // Reset hanya kode yang termasuk di filter ini
+            $filterCodes = array_map(fn($it) => $it['code'], $filteredBank);
+            $usedCodes = array_values(array_diff($usedCodes, $filterCodes));
+            $candidates = $filteredBank;
+        }
+
+        shuffle($candidates);
+        $pickedItems = array_slice($candidates, 0, $numQuest);
+        foreach ($pickedItems as $pi) {
+            $usedCodes[] = $pi['code'];
+        }
+        $rotState['used_figural'] = array_values(array_unique($usedCodes));
+        @file_put_contents($stateFile, json_encode($rotState));
+
+        $pdo = getDB();
+        $pdo->beginTransaction();
+        try {
+            $stmtSession = $pdo->prepare("
+                INSERT INTO quiz_sessions (player_name, pdf_scope, topic_filter, difficulty, total_questions)
+                VALUES (?, ?, ?, ?, ?)
+            ");
+            $stmtSession->execute([
+                $playerName,
+                $pdfScope,
+                $topicFilter !== '' ? $topicFilter : '[TIU] BAB III | Figural',
+                $difficulty,
+                count($pickedItems)
+            ]);
+            $sessionId = (int)$pdo->lastInsertId();
+
+            $stmtQ = $pdo->prepare("
+                INSERT INTO quiz_questions (
+                    session_id, question_number, question_text,
+                    option_a, option_b, option_c, option_d, option_e,
+                    correct_option, explanation, source_quote, source_file, source_page
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ");
+
+            $clientQuestions = [];
+            $qNum = 1;
+            foreach ($pickedItems as $it) {
+                $opts = $it['options'];
+                $sFile = $it['source_file'] ?? 'TIU 2026 by Hansu Draft 23.pdf';
+                $sPage = (int)($it['source_page'] ?? 415);
+                $stmtQ->execute([
+                    $sessionId, $qNum, $it['question'],
+                    $opts['A'], $opts['B'], $opts['C'], $opts['D'], $opts['E'],
+                    $it['correct_option'], $it['explanation'], $it['source_quote'],
+                    $sFile, $sPage
+                ]);
+                $qId = (int)$pdo->lastInsertId();
+
+                $clientQuestions[] = [
+                    'id'              => $qId,
+                    'question_number' => $qNum,
+                    'question_text'   => $it['question'],
+                    'is_figural'      => true,
+                    'image_url'       => sprintf('uploads/pages/tiu_p-%03d.png', $sPage),
+                    'source_file'     => $sFile,
+                    'source_page'     => $sPage,
+                    'options'         => $opts
+                ];
+                $qNum++;
+            }
+
+            $pdo->commit();
+            jsonResponse([
+                'success'         => true,
+                'session_id'      => $sessionId,
+                'study_note'      => $pickedItems[0]['study_note'] ?? '',
+                'player_name'     => $playerName,
+                'total_questions' => count($clientQuestions),
+                'questions'       => $clientQuestions
+            ]);
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            jsonResponse(['success' => false, 'error' => 'Gagal menyimpan sesi Figural: ' . $e->getMessage()], 500);
+        }
+    }
+}
+
 $chunkSampleCount = min(MAX_QUIZ_CONTEXT_CHUNKS, max(4, $numQuest + 2));
 $chunks = sampleChunksForQuiz($pdfScope, $topicFilter, $chunkSampleCount);
 
@@ -152,8 +285,8 @@ try {
             'id'              => $qId,
             'question_number' => $qNum,
             'question_text'   => $qText,
-            'source_file'     => $srcFile,
-            'source_page'     => $srcPage,
+            'source_file'     => $sFile,
+            'source_page'     => $sPage,
             'options'         => [
                 'A' => $optA,
                 'B' => $optB,

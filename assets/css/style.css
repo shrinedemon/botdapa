@@ -70,6 +70,27 @@
     box-shadow: 0 0 0 2px rgba(108, 140, 255, 0.35);
 }
 
+.figural-img-wrap {
+    margin-bottom: 1rem;
+    display: flex;
+    justify-content: center;
+}
+.figural-crop-box {
+    width: 100%;
+    max-width: 620px;
+    aspect-ratio: 700 / 825;
+    overflow: hidden;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: #ffffff;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.figural-crop-box img {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {

@@ -540,6 +540,81 @@ function showQuizView(viewId) {
     });
 }
 
+// ---------------- AUTO-RANDOM TOPIC HELPER ----------------
+async function ensureAllSkdTopicsLoaded() {
+    if (Array.isArray(state.allSkdTopics) && state.allSkdTopics.length > 0) {
+        return state.allSkdTopics;
+    }
+    try {
+        const res = await fetch('api/learn_topics.php?mode=skd&document_id=');
+        const json = await res.json();
+        if (json.success && json.data && Array.isArray(json.data.topics)) {
+            state.allSkdTopics = json.data.topics;
+            return state.allSkdTopics;
+        }
+    } catch (_) {}
+    return [];
+}
+
+function pickAutoRandomSkdTopic(rawScope) {
+    const allPool = Array.isArray(state.allSkdTopics) ? state.allSkdTopics : [];
+    if (allPool.length === 0) return '';
+
+    let rotData = { nextCat: 0, used: { TIU: [], TKP: [], TWK: [], ALL: [] } };
+    try {
+        const saved = JSON.parse(localStorage.getItem('skd_auto_topic_rot') || 'null');
+        if (saved && typeof saved === 'object') {
+            rotData = {
+                nextCat: Number.isInteger(saved.nextCat) ? saved.nextCat : 0,
+                used: Object.assign({ TIU: [], TKP: [], TWK: [], ALL: [] }, saved.used || {})
+            };
+        }
+    } catch (_) {}
+
+    let targetCat = 'ALL';
+    if (rawScope === 'all') {
+        const cats = ['TIU', 'TKP', 'TWK'].filter(c => allPool.some(t => t.startsWith(`[${c}]`)));
+        if (cats.length > 0) {
+            const idx = rotData.nextCat % cats.length;
+            targetCat = cats[idx];
+            rotData.nextCat = (idx + 1) % cats.length;
+        }
+    } else {
+        const pdfSel = document.getElementById('pdfScope');
+        const opt = pdfSel ? pdfSel.querySelector(`option[value="${CSS.escape(String(rawScope))}"]`) : null;
+        const optText = (opt ? opt.textContent : '').toUpperCase();
+        if (optText.includes('TIU')) targetCat = 'TIU';
+        else if (optText.includes('TKP')) targetCat = 'TKP';
+        else if (optText.includes('TWK')) targetCat = 'TWK';
+    }
+
+    let candidates = targetCat === 'ALL'
+        ? allPool
+        : allPool.filter(t => t.startsWith(`[${targetCat}]`));
+
+    // Prioritaskan subbab spesifik (yang memiliki kode "|", misal "[TIU] F1 | Serial figural") dibanding judul "Bab I." umum
+    const specificSubbabs = candidates.filter(t => t.includes('|'));
+    if (specificSubbabs.length > 0) {
+        candidates = specificSubbabs;
+    }
+    if (candidates.length === 0) return '';
+
+    const usedList = Array.isArray(rotData.used[targetCat]) ? rotData.used[targetCat] : [];
+    let unused = candidates.filter(t => !usedList.includes(t));
+    if (unused.length === 0) {
+        rotData.used[targetCat] = [];
+        unused = candidates;
+    }
+
+    const picked = unused[Math.floor(Math.random() * unused.length)];
+    rotData.used[targetCat].push(picked);
+    try {
+        localStorage.setItem('skd_auto_topic_rot', JSON.stringify(rotData));
+    } catch (_) {}
+
+    return picked;
+}
+
 // ---------------- GAME LOOP: START QUIZ ----------------
 async function startQuiz(e, fromSkripsi = false, keepStreak = false) {
     if (e && typeof e.preventDefault === 'function') {
@@ -591,22 +666,65 @@ async function startQuiz(e, fromSkripsi = false, keepStreak = false) {
         state.activeScope = rawScope;
     }
 
+    // Tentukan topik: jika user tidak memilih dropdown latihan & tidak mengetik manual, isi otomatis secara random!
+    let finalTopic = '';
+    if (isSkripsi) {
+        finalTopic = state.skripsiTopic || '';
+    } else {
+        const topicSel = document.getElementById('quizTopicSelect');
+        const topicInp = document.getElementById('topicFilter');
+        const selVal = topicSel ? topicSel.value.trim() : '';
+        const inpVal = topicInp ? topicInp.value.trim() : '';
+        const isManualInput = inpVal !== '' && (!topicInp || topicInp.dataset.autoFilled !== '1');
+
+        if (!keepStreak) {
+            if (selVal !== '' || isManualInput) {
+                state.autoRandomTopicMode = false;
+                finalTopic = inpVal || selVal;
+            } else {
+                state.autoRandomTopicMode = true;
+                await ensureAllSkdTopicsLoaded();
+                finalTopic = pickAutoRandomSkdTopic(rawScope);
+                if (topicInp && finalTopic) {
+                    topicInp.value = finalTopic;
+                    topicInp.dataset.autoFilled = '1';
+                }
+            }
+            state.activeTopicFilter = finalTopic;
+        } else {
+            if (state.autoRandomTopicMode) {
+                await ensureAllSkdTopicsLoaded();
+                finalTopic = pickAutoRandomSkdTopic(rawScope);
+                if (topicInp && finalTopic) {
+                    topicInp.value = finalTopic;
+                    topicInp.dataset.autoFilled = '1';
+                }
+                state.activeTopicFilter = finalTopic;
+            } else {
+                finalTopic = state.activeTopicFilter || inpVal || selVal;
+            }
+        }
+    }
+
     const payload = {
         player_name: finalName,
         num_questions: state.selectedCount,
         pdf_scope: rawScope,
-        topic_filter: isSkripsi ? (state.skripsiTopic || '') : document.getElementById('topicFilter').value.trim(),
+        topic_filter: finalTopic,
         difficulty: state.difficulty,
         focus_mode: isSkripsi ? (state.focusMode || 'all') : 'all'
     };
 
     const studyPlayerBadge = document.getElementById('quizStudyPlayerBadge');
     if (studyPlayerBadge) {
-        studyPlayerBadge.textContent = `🎲 ${finalName}`;
+        studyPlayerBadge.textContent = finalTopic
+            ? `🎲 ${finalName} • ${finalTopic}`
+            : `🎲 ${finalName}`;
     }
     showQuizView('loadingView');
-    document.getElementById('loadingSubtext').textContent =
-        `🎲 Pemain: ${finalName} — Menyiapkan ${payload.num_questions} soal dari database PDF...`;
+    document.getElementById('loadingSubtext').textContent = finalTopic
+        ? `🎲 Pemain: ${finalName} — Topik: ${finalTopic}`
+        : `🎲 Pemain: ${finalName} — Menyiapkan ${payload.num_questions} soal dari database PDF...`;
 
     try {
         const res = await fetch('api/generate_quiz.php', {
@@ -693,14 +811,22 @@ function renderCurrentQuestion() {
     if (imgWrap && imgEl) {
         const sf = (q.source_file || '').toUpperCase();
         const sp = parseInt(q.source_page || 0, 10);
-        if (sf.includes('TIU') && sp >= 413 && sp <= 545) {
-            const pagePad = String(sp).padStart(3, '0');
-            imgEl.src = `uploads/pages/tiu_p-${pagePad}.png`;
+        const directUrl = q.image_url || ((sf.includes('TIU') && sp >= 413 && sp <= 545)
+            ? `uploads/pages/tiu_p-${String(sp).padStart(3, '0')}.png`
+            : '');
+        if (directUrl) {
+            imgEl.src = directUrl;
             imgWrap.classList.remove('hidden');
         } else {
-            imgEl.src = '';
+            imgEl.removeAttribute('src');
             imgWrap.classList.add('hidden');
         }
+    }
+    const fbImgWrap = document.getElementById('feedbackImageWrap');
+    const fbImgEl = document.getElementById('feedbackPageImg');
+    if (fbImgWrap && fbImgEl) {
+        fbImgEl.removeAttribute('src');
+        fbImgWrap.classList.add('hidden');
     }
 
     const formattedQ = escapeHtml(q.question_text)
@@ -863,7 +989,19 @@ async function submitAnswer(questionId, selectedOption) {
             ? `+${data.points_earned} XP` + (data.combo_bonus > 0 ? ` (Combo +${data.combo_bonus})` : '')
             : '+0 XP';
         document.getElementById('feedbackPoints').textContent = `${xpText} • ⏱️ ${mm}:${ss}`;
-        document.getElementById('feedbackExplanation').textContent = data.explanation;
+        document.getElementById('feedbackExplanation').innerHTML =
+            escapeHtml(data.explanation || '').replace(/\r?\n/g, '<br>');
+        const fbImgWrap = document.getElementById('feedbackImageWrap');
+        const fbImgEl = document.getElementById('feedbackPageImg');
+        if (fbImgWrap && fbImgEl) {
+            if (data.pembahasan_image_url) {
+                fbImgEl.src = data.pembahasan_image_url;
+                fbImgWrap.classList.remove('hidden');
+            } else {
+                fbImgEl.removeAttribute('src');
+                fbImgWrap.classList.add('hidden');
+            }
+        }
         document.getElementById('feedbackSourceMeta').textContent =
             `📄 Sumber Asli: ${data.source_file} — Halaman ${data.source_page}`;
         document.getElementById('feedbackQuote').textContent = `"${data.source_quote}"`;
@@ -1465,14 +1603,24 @@ const LearnMode = (() => {
     async function loadQuizTopics() {
         const pdfSel = document.getElementById('pdfScope');
         const topicSel = document.getElementById('quizTopicSelect');
+        const topicInp = document.getElementById('topicFilter');
         if (!pdfSel || !topicSel) return;
+
+        // Jika sebelumnya terisi otomatis (auto-random), kosongkan saat user mengganti Pilih Materi
+        if (topicInp && topicInp.dataset.autoFilled === '1') {
+            topicInp.value = '';
+            topicInp.dataset.autoFilled = '0';
+        }
 
         const docId = (pdfSel.value && pdfSel.value !== 'all') ? pdfSel.value : '';
         topicSel.innerHTML = '<option value="">Memuat daftar bab & tipe soal...</option>';
         try {
-            const res = await fetch(`api/learn_topics.php?document_id=${encodeURIComponent(docId)}`);
+            const res = await fetch(`api/learn_topics.php?mode=skd&document_id=${encodeURIComponent(docId)}`);
             const json = await res.json();
             const topics = (json.success && json.data && Array.isArray(json.data.topics)) ? json.data.topics : [];
+            if (!docId && topics.length > 0) {
+                state.allSkdTopics = topics;
+            }
             topicSel.innerHTML = '<option value="">jangan males baca love</option>' +
                 topics.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
         } catch (_) {
@@ -1482,6 +1630,7 @@ const LearnMode = (() => {
 
     // Hook #pdfScope & #quizTopicSelect
     document.addEventListener('DOMContentLoaded', () => {
+        ensureAllSkdTopicsLoaded();
         const pdfSel = document.getElementById('pdfScope');
         const topicSel = document.getElementById('quizTopicSelect');
         const topicInp = document.getElementById('topicFilter');
@@ -1489,6 +1638,12 @@ const LearnMode = (() => {
         if (topicSel && topicInp) {
             topicSel.addEventListener('change', (e) => {
                 topicInp.value = e.target.value;
+                topicInp.dataset.autoFilled = '0';
+            });
+        }
+        if (topicInp) {
+            topicInp.addEventListener('input', () => {
+                topicInp.dataset.autoFilled = '0';
             });
         }
     });

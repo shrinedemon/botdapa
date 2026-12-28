@@ -181,8 +181,10 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                         <span class="q-hint">Shortcut keyboard: A / B / C / D / E</span>
                     </div>
 
-                    <div id="questionImageWrap" class="hidden" style="margin-bottom:0.85rem; text-align:center;">
-                        <img id="questionPageImg" src="" alt="Gambar Soal Figural" style="max-width:100%; border-radius:12px; border:1px solid var(--border); background:#fff;" onerror="this.parentElement.classList.add('hidden')">
+                    <div id="questionImageWrap" class="figural-img-wrap hidden">
+                        <div class="figural-crop-box">
+                            <img id="questionPageImg" src="" alt="Gambar Soal Figural" onerror="document.getElementById('questionImageWrap').classList.add('hidden')">
+                        </div>
                     </div>
 
                     <h2 id="questionText" class="q-text">Memuat soal...</h2>
@@ -202,6 +204,11 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                             <span id="feedbackPoints" class="feedback-points"></span>
                         </div>
                         <p id="feedbackExplanation" class="feedback-expl"></p>
+                        <div id="feedbackImageWrap" class="figural-img-wrap hidden" style="margin:0.75rem 0;">
+                            <div class="figural-crop-box">
+                                <img id="feedbackPageImg" src="" alt="Gambar Pembahasan Figural" onerror="document.getElementById('feedbackImageWrap').classList.add('hidden')">
+                            </div>
+                        </div>
                         <div class="source-callout">
                             <div class="source-tag" id="feedbackSourceMeta">📄 Sumber PDF</div>
                             <blockquote id="feedbackQuote"></blockquote>
