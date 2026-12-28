@@ -152,6 +152,8 @@ try {
             'id'              => $qId,
             'question_number' => $qNum,
             'question_text'   => $qText,
+            'source_file'     => $srcFile,
+            'source_page'     => $srcPage,
             'options'         => [
                 'A' => $optA,
                 'B' => $optB,
