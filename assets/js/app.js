@@ -688,6 +688,21 @@ function renderCurrentQuestion() {
     document.getElementById('qBadge').textContent = `SOAL #${q.question_number}`;
     document.getElementById('questionText').textContent = q.question_text;
 
+    const imgWrap = document.getElementById('questionImageWrap');
+    const imgEl = document.getElementById('questionPageImg');
+    if (imgWrap && imgEl) {
+        const sf = (q.source_file || '').toUpperCase();
+        const sp = parseInt(q.source_page || 0, 10);
+        if (sf.includes('TIU') && sp >= 413 && sp <= 545) {
+            const pagePad = String(sp).padStart(3, '0');
+            imgEl.src = `uploads/pages/tiu_p-${pagePad}.png`;
+            imgWrap.classList.remove('hidden');
+        } else {
+            imgEl.src = '';
+            imgWrap.classList.add('hidden');
+        }
+    }
+
     const formattedQ = escapeHtml(q.question_text)
         .replace(/\r?\n/g, '<br>')
         .replace(/\s+(\d+\))\s+/g, '<br>$1 ')

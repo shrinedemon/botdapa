@@ -5,3 +5,5 @@ config.local.php
 vendor/
 botdapa-cpanel-ready.zip
 pdf_data.sql
+uploads/pages/
+figural_pages.zip

@@ -181,6 +181,10 @@ if (preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/i', $host)) {
                         <span class="q-hint">Shortcut keyboard: A / B / C / D / E</span>
                     </div>
 
+                    <div id="questionImageWrap" class="hidden" style="margin-bottom:0.85rem; text-align:center;">
+                        <img id="questionPageImg" src="" alt="Gambar Soal Figural" style="max-width:100%; border-radius:12px; border:1px solid var(--border); background:#fff;" onerror="this.parentElement.classList.add('hidden')">
+                    </div>
+
                     <h2 id="questionText" class="q-text">Memuat soal...</h2>
 
                     <div class="options-grid" id="optionsGrid">
